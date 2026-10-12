@@ -70,3 +70,28 @@ Failures are concentrated, not scattered:
 Nothing here touches the real benchmark. These are synthetic epimers of eight molecules,
 not PoseX targets, and there is no protein in the test. The pre-registered claim stands
 untested until regenerated Uni-Mol poses exist and clear the reproduction gate.
+
+---
+
+# Run log — Uni-Mol self-docking baseline, 2026-10-11
+
+Kaggle, 2x Tesla T4, python 3.13.15, torch 2.11.0+cu128.
+
+- Uni-Core installed from source with no CUDA extensions. All five fused kernels report
+  "not installed corrected" and `HAS_LAYER_NORM` is False, i.e. the pure-PyTorch path.
+  The prebuilt wheels only cover py3.8-3.10 / torch2.0 / cu11.x, so this was the
+  load-bearing assumption and it held.
+- 718 self-docking targets prepared by PoseX's own converter, 0 skipped.
+- Smoke test: 5/5 success, 24.8 s/target.
+- Full run: 718 poses generated, all 718 reorganised into the extractor's layout.
+- **Stage 6 failed**: `prody`, `pdbfixer` and `Bio` were never installed. They are listed
+  in PoseX's own `environments/base.yaml` (biopython, prody, posebusters) and
+  `environments/relax.yaml` (openmm, openmmforcefields, pdbfixer), which I had not read
+  when writing the first notebook. All five are on PyPI.
+- Poses are preserved in the committed version's output, so scoring was split into a
+  separate notebook (`notebooks/posex_scoring_only.ipynb`) rather than repeating 4.5 h of
+  inference.
+
+Note for later: Uni-Mol prints an RMSD per target against the *starting conformer*
+(`_ligand_start_conf.sdf`), not the crystal pose. Values of 20-40 A are expected and are
+not an error signal.
