@@ -1,0 +1,4 @@
+data/posex_results/
+__pycache__/
+*.pyc
+.DS_Store

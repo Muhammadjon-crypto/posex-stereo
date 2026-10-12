@@ -1,0 +1,145 @@
+benchmark	condition	method	parameterisation	n	rmsd2	pb_valid	chirality_fail_n	chirality_fail	dbstereo_fail_n	dbstereo_fail	stereo_fail	recoverable_chi_n	recoverable_n	recoverable_pct	pb_valid_if_fixed	missing_cols
+astex	raw	boltz	cartesian	85	69.41	61.18	19	22.35	1	1.18	23.53	7	7	8.24	69.41	
+astex	raw	unimol	cartesian	85	94.12	87.06	9	10.59	1	1.18	11.76	7	7	8.24	95.29	inchi_convertible
+astex	raw	chai	cartesian	85	82.35	78.82	9	10.59	0	0.00	10.59	5	5	5.88	84.71	
+astex	raw	protenix	cartesian	80	87.50	78.75	8	10.00	1	1.25	11.25	5	5	6.25	85.00	inchi_convertible
+astex	raw	tankbind	cartesian	85	56.47	8.24	26	30.59	7	8.24	37.65	4	5	5.88	14.12	
+astex	raw	alphafold3	cartesian	85	83.53	83.53	10	11.76	0	0.00	11.76	3	3	3.53	87.06	
+astex	raw	fabind	cartesian	85	45.88	10.59	34	40.00	8	9.41	45.88	2	3	3.53	14.12	
+astex	raw	DS	conformer	85	67.06	97.65	0	0.00	2	2.35	2.35	0	1	1.18	98.82	inchi_convertible
+astex	raw	autodock	conformer	85	56.47	84.71	0	0.00	2	2.35	2.35	0	1	1.18	85.88	inchi_convertible
+astex	raw	deepdock	cartesian	85	30.59	12.94	22	25.88	0	0.00	25.88	1	1	1.18	14.12	inchi_convertible
+astex	raw	diffdock_l	conformer	85	85.88	75.29	0	0.00	2	2.35	2.35	0	1	1.18	76.47	
+astex	raw	surfdock	conformer	84	92.86	64.29	0	0.00	1	1.19	1.19	0	1	1.19	65.48	inchi_convertible
+astex	raw	boltz1x	cartesian	84	72.62	98.81	1	1.19	0	0.00	1.19	0	0	0.00	98.81	
+astex	raw	diffdock	conformer	85	76.47	67.06	0	0.00	0	0.00	0.00	0	0	0.00	67.06	
+astex	raw	diffdock_pocket	conformer	83	85.54	71.08	0	0.00	1	1.20	1.20	0	0	0.00	71.08	inchi_convertible
+astex	raw	dynamicbind	conformer	85	62.35	23.53	0	0.00	0	0.00	0.00	0	0	0.00	23.53	
+astex	raw	equibind	conformer	85	10.59	4.71	0	0.00	0	0.00	0.00	0	0	0.00	4.71	inchi_convertible
+astex	raw	glide	conformer	83	65.06	100.00	0	0.00	0	0.00	0.00	0	0	0.00	100.00	inchi_convertible
+astex	raw	gnina	conformer	85	81.18	97.65	0	0.00	0	0.00	0.00	0	0	0.00	97.65	inchi_convertible
+astex	raw	ifd	conformer	83	68.67	100.00	0	0.00	0	0.00	0.00	0	0	0.00	100.00	inchi_convertible
+astex	raw	interformer	conformer	85	80.00	68.24	0	0.00	0	0.00	0.00	0	0	0.00	68.24	inchi_convertible
+astex	raw	moe	conformer	85	56.47	100.00	0	0.00	0	0.00	0.00	0	0	0.00	100.00	
+astex	raw	neuralplexer	cartesian	84	28.57	2.38	7	8.33	3	3.57	10.71	0	0	0.00	2.38	inchi_convertible
+astex	raw	rfaa	cartesian	84	38.10	10.71	14	16.67	2	2.38	19.05	0	0	0.00	10.71	
+astex	relax	tankbind	cartesian	85	57.65	55.29	26	30.59	5	5.88	35.29	14	16	18.82	74.12	
+astex	relax	fabind	cartesian	85	44.71	47.06	34	40.00	7	8.24	45.88	10	11	12.94	60.00	
+astex	relax	boltz	cartesian	85	69.41	76.47	20	23.53	0	0.00	23.53	9	9	10.59	87.06	
+astex	relax	protenix	cartesian	80	86.25	88.75	8	10.00	0	0.00	10.00	7	7	8.75	97.50	inchi_convertible
+astex	relax	unimol	cartesian	85	94.12	85.88	9	10.59	1	1.18	11.76	7	7	8.24	94.12	inchi_convertible
+astex	relax	deepdock	cartesian	85	34.12	62.35	22	25.88	0	0.00	25.88	6	6	7.06	69.41	inchi_convertible
+astex	relax	chai	cartesian	85	82.35	88.24	9	10.59	0	0.00	10.59	5	5	5.88	94.12	
+astex	relax	alphafold3	cartesian	85	82.35	87.06	10	11.76	0	0.00	11.76	3	3	3.53	90.59	
+astex	relax	neuralplexer	cartesian	84	35.71	78.57	6	7.14	3	3.57	9.52	1	2	2.38	80.95	inchi_convertible
+astex	relax	rfaa	cartesian	84	36.90	75.00	15	17.86	2	2.38	20.24	1	2	2.38	77.38	
+astex	relax	DS	conformer	85	67.06	96.47	0	0.00	2	2.35	2.35	0	1	1.18	97.65	inchi_convertible
+astex	relax	autodock	conformer	85	56.47	98.82	0	0.00	1	1.18	1.18	0	1	1.18	100.00	inchi_convertible
+astex	relax	diffdock_l	conformer	85	85.88	96.47	0	0.00	2	2.35	2.35	0	1	1.18	97.65	
+astex	relax	surfdock	conformer	84	95.24	92.86	0	0.00	1	1.19	1.19	0	1	1.19	94.05	inchi_convertible
+astex	relax	boltz1x	cartesian	84	73.81	98.81	1	1.19	0	0.00	1.19	0	0	0.00	98.81	
+astex	relax	diffdock	conformer	85	76.47	96.47	0	0.00	0	0.00	0.00	0	0	0.00	96.47	
+astex	relax	diffdock_pocket	conformer	83	86.75	96.39	0	0.00	1	1.20	1.20	0	0	0.00	96.39	inchi_convertible
+astex	relax	dynamicbind	conformer	85	65.88	90.59	0	0.00	0	0.00	0.00	0	0	0.00	90.59	
+astex	relax	equibind	conformer	85	11.76	76.47	0	0.00	0	0.00	0.00	0	0	0.00	76.47	inchi_convertible
+astex	relax	glide	conformer	83	66.27	97.59	0	0.00	0	0.00	0.00	0	0	0.00	97.59	inchi_convertible
+astex	relax	gnina	conformer	85	81.18	100.00	0	0.00	0	0.00	0.00	0	0	0.00	100.00	inchi_convertible
+astex	relax	ifd	conformer	83	68.67	100.00	0	0.00	0	0.00	0.00	0	0	0.00	100.00	inchi_convertible
+astex	relax	interformer	conformer	85	83.53	96.47	0	0.00	0	0.00	0.00	0	0	0.00	96.47	inchi_convertible
+astex	relax	moe	conformer	85	57.65	100.00	0	0.00	0	0.00	0.00	0	0	0.00	100.00	
+selfdock	raw	unimol	cartesian	718	73.68	74.93	133	18.52	17	2.37	20.06	73	82	11.42	86.35	inchi_convertible
+selfdock	raw	protenix	cartesian	678	60.03	68.44	118	17.40	11	1.62	18.58	38	39	5.75	74.19	inchi_convertible
+selfdock	raw	alphafold3	cartesian	717	60.67	67.09	112	15.62	9	1.26	16.46	29	33	4.60	71.69	
+selfdock	raw	boltz	cartesian	716	53.21	53.21	159	22.21	13	1.82	23.46	27	30	4.19	57.40	
+selfdock	raw	chai	cartesian	718	55.99	69.08	102	14.21	12	1.67	15.32	24	26	3.62	72.70	
+selfdock	raw	autodock	conformer	707	40.74	78.22	0	0.00	27	3.82	3.82	0	7	0.99	79.21	inchi_convertible
+selfdock	raw	boltz1x	cartesian	715	54.13	95.52	12	1.68	4	0.56	2.10	4	5	0.70	96.22	
+selfdock	raw	tankbind	cartesian	718	16.85	6.13	270	37.60	25	3.48	39.97	4	4	0.56	6.69	
+selfdock	raw	deepdock	cartesian	718	16.16	10.72	165	22.98	2	0.28	23.26	3	3	0.42	11.14	inchi_convertible
+selfdock	raw	diffdock	conformer	712	36.10	26.26	0	0.00	14	1.97	1.97	0	3	0.42	26.69	
+selfdock	raw	rfaa	cartesian	712	30.34	10.53	65	9.13	14	1.97	10.53	1	3	0.42	10.96	
+selfdock	raw	DS	conformer	698	56.30	96.99	2	0.29	8	1.15	1.43	0	2	0.29	97.28	inchi_convertible
+selfdock	raw	diffdock_l	conformer	717	47.00	37.10	0	0.00	11	1.53	1.53	0	2	0.28	37.38	
+selfdock	raw	fabind	cartesian	718	15.60	3.90	249	34.68	26	3.62	37.60	2	2	0.28	4.18	
+selfdock	raw	glide	conformer	696	49.86	98.71	2	0.29	3	0.43	0.72	0	2	0.29	98.99	inchi_convertible
+selfdock	raw	diffdock_pocket	conformer	714	52.94	48.04	0	0.00	13	1.82	1.82	0	1	0.14	48.18	inchi_convertible
+selfdock	raw	moe	conformer	718	40.25	98.05	0	0.00	5	0.70	0.70	0	1	0.14	98.19	
+selfdock	raw	neuralplexer	cartesian	711	14.06	3.23	52	7.31	18	2.53	9.42	0	1	0.14	3.38	inchi_convertible
+selfdock	raw	surfdock	conformer	716	77.79	46.93	0	0.00	20	2.79	2.79	0	1	0.14	47.07	inchi_convertible
+selfdock	raw	dynamicbind	conformer	718	24.51	13.79	0	0.00	4	0.56	0.56	0	0	0.00	13.79	
+selfdock	raw	equibind	conformer	718	3.48	2.37	0	0.00	2	0.28	0.28	0	0	0.00	2.37	inchi_convertible
+selfdock	raw	gnina	conformer	718	63.79	90.11	0	0.00	2	0.28	0.28	0	0	0.00	90.11	inchi_convertible
+selfdock	raw	ifd	conformer	697	47.63	98.28	1	0.14	3	0.43	0.57	0	0	0.00	98.28	inchi_convertible
+selfdock	raw	interformer	conformer	710	65.77	71.27	0	0.00	3	0.42	0.42	0	0	0.00	71.27	inchi_convertible
+selfdock	relax	unimol	cartesian	718	72.42	75.49	133	18.52	17	2.37	20.06	70	78	10.86	86.35	inchi_convertible
+selfdock	relax	boltz	cartesian	716	53.21	74.86	156	21.79	11	1.54	22.77	61	64	8.94	83.80	
+selfdock	relax	alphafold3	cartesian	717	60.39	80.33	113	15.76	8	1.12	16.60	44	47	6.56	86.89	
+selfdock	relax	protenix	cartesian	678	59.29	79.20	117	17.26	8	1.18	18.14	45	47	6.93	86.14	inchi_convertible
+selfdock	relax	tankbind	cartesian	718	19.50	55.01	269	37.47	22	3.06	39.55	37	40	5.57	60.58	
+selfdock	relax	fabind	cartesian	718	18.80	57.10	248	34.54	23	3.20	37.33	32	35	4.87	61.98	
+selfdock	relax	chai	cartesian	718	55.85	81.89	102	14.21	10	1.39	15.04	30	31	4.32	86.21	
+selfdock	relax	deepdock	cartesian	718	18.66	64.21	178	24.79	3	0.42	25.21	19	19	2.65	66.85	inchi_convertible
+selfdock	relax	rfaa	cartesian	712	31.74	79.35	69	9.69	12	1.69	10.96	14	17	2.39	81.74	
+selfdock	relax	neuralplexer	cartesian	711	17.86	78.20	62	8.72	11	1.55	10.27	7	7	0.98	79.18	inchi_convertible
+selfdock	relax	autodock	conformer	707	40.59	95.05	2	0.28	19	2.69	2.83	0	5	0.71	95.76	inchi_convertible
+selfdock	relax	diffdock_pocket	conformer	714	52.52	93.84	1	0.14	11	1.54	1.68	0	5	0.70	94.54	inchi_convertible
+selfdock	relax	surfdock	conformer	716	78.63	93.16	0	0.00	17	2.37	2.37	0	5	0.70	93.85	inchi_convertible
+selfdock	relax	boltz1x	cartesian	714	54.34	94.54	11	1.54	3	0.42	1.96	3	4	0.56	95.10	
+selfdock	relax	diffdock	conformer	712	36.80	92.56	2	0.28	11	1.54	1.83	0	3	0.42	92.98	
+selfdock	relax	DS	conformer	700	56.29	94.29	2	0.29	8	1.14	1.43	0	2	0.29	94.57	inchi_convertible
+selfdock	relax	diffdock_l	conformer	717	47.42	93.72	1	0.14	7	0.98	1.12	0	1	0.14	93.86	
+selfdock	relax	dynamicbind	conformer	718	26.88	90.25	6	0.84	4	0.56	1.39	1	1	0.14	90.39	
+selfdock	relax	glide	conformer	696	49.43	95.40	2	0.29	2	0.29	0.57	0	1	0.14	95.55	inchi_convertible
+selfdock	relax	moe	conformer	718	39.42	95.54	0	0.00	5	0.70	0.70	0	1	0.14	95.68	
+selfdock	relax	equibind	conformer	718	4.46	78.27	18	2.51	7	0.97	3.48	0	0	0.00	78.27	inchi_convertible
+selfdock	relax	gnina	conformer	718	64.21	95.40	0	0.00	2	0.28	0.28	0	0	0.00	95.40	inchi_convertible
+selfdock	relax	ifd	conformer	697	47.92	95.12	1	0.14	3	0.43	0.57	0	0	0.00	95.12	inchi_convertible
+selfdock	relax	interformer	conformer	710	66.76	95.77	0	0.00	3	0.42	0.42	0	0	0.00	95.77	inchi_convertible
+xdock	raw	unimol	cartesian	1312	66.84	73.93	241	18.37	21	1.60	19.66	117	133	10.14	84.07	inchi_convertible
+xdock	raw	protenix	cartesian	1220	64.10	73.03	200	16.39	14	1.15	17.21	70	83	6.80	79.84	inchi_convertible
+xdock	raw	boltz	cartesian	1312	67.53	63.19	207	15.78	14	1.07	16.62	53	63	4.80	67.99	
+xdock	raw	chai	cartesian	1312	65.78	77.44	155	11.81	11	0.84	12.65	41	50	3.81	81.25	
+xdock	raw	alphafold3	cartesian	1312	67.84	77.52	165	12.58	14	1.07	13.34	39	49	3.73	81.25	
+xdock	raw	boltz1x	cartesian	1310	67.40	95.57	30	2.29	0	0.00	2.29	13	13	0.99	96.56	
+xdock	raw	tankbind	cartesian	1312	24.70	10.52	374	28.51	27	2.06	30.56	11	13	0.99	11.51	
+xdock	raw	fabind	cartesian	1312	31.55	8.77	328	25.00	26	1.98	26.91	8	11	0.84	9.60	
+xdock	raw	diffdock	conformer	1312	49.62	35.21	0	0.00	16	1.22	1.22	0	7	0.53	35.75	
+xdock	raw	diffdock_pocket	conformer	1306	60.41	53.14	0	0.00	18	1.38	1.38	0	7	0.54	53.68	inchi_convertible
+xdock	raw	diffdock_l	conformer	1312	53.28	43.37	0	0.00	18	1.37	1.37	0	6	0.46	43.83	
+xdock	raw	DS	conformer	1283	42.24	97.82	11	0.86	5	0.39	1.25	5	5	0.39	98.21	inchi_convertible
+xdock	raw	neuralplexer	cartesian	1312	17.30	5.03	78	5.95	21	1.60	7.55	1	3	0.23	5.26	inchi_convertible
+xdock	raw	rfaa	cartesian	1311	23.26	13.73	184	14.04	23	1.75	15.79	3	3	0.23	13.96	
+xdock	raw	deepdock	cartesian	1312	16.77	9.07	302	23.02	0	0.00	23.02	2	2	0.15	9.22	inchi_convertible
+xdock	raw	autodock	conformer	1310	28.63	94.27	0	0.00	23	1.76	1.76	0	1	0.08	94.35	inchi_convertible
+xdock	raw	surfdock	conformer	1304	75.69	42.25	0	0.00	17	1.30	1.30	0	1	0.08	42.33	inchi_convertible
+xdock	raw	dynamicbind	conformer	1312	35.06	12.73	0	0.00	0	0.00	0.00	0	0	0.00	12.73	
+xdock	raw	equibind	conformer	1312	4.88	2.44	0	0.00	0	0.00	0.00	0	0	0.00	2.44	inchi_convertible
+xdock	raw	glide	conformer	1297	33.77	99.85	0	0.00	0	0.00	0.00	0	0	0.00	99.85	inchi_convertible
+xdock	raw	gnina	conformer	1312	51.30	92.61	0	0.00	0	0.00	0.00	0	0	0.00	92.61	inchi_convertible
+xdock	raw	ifd	conformer	1279	38.94	100.00	0	0.00	0	0.00	0.00	0	0	0.00	100.00	inchi_convertible
+xdock	raw	interformer	conformer	1304	54.14	65.41	0	0.00	0	0.00	0.00	0	0	0.00	65.41	inchi_convertible
+xdock	raw	moe	conformer	1312	29.34	99.31	2	0.15	0	0.00	0.15	0	0	0.00	99.31	
+xdock	relax	unimol	cartesian	1312	66.54	79.19	241	18.37	21	1.60	19.66	121	138	10.52	89.71	inchi_convertible
+xdock	relax	tankbind	cartesian	1312	28.12	63.95	373	28.43	19	1.45	29.88	93	96	7.32	71.27	
+xdock	relax	boltz	cartesian	1312	67.15	82.55	206	15.70	13	0.99	16.46	83	95	7.24	89.79	
+xdock	relax	protenix	cartesian	1220	64.02	81.89	201	16.48	13	1.07	17.21	72	85	6.97	88.85	inchi_convertible
+xdock	relax	fabind	cartesian	1312	34.76	70.43	328	25.00	14	1.07	26.07	69	77	5.87	76.30	
+xdock	relax	chai	cartesian	1312	66.08	86.74	157	11.97	7	0.53	12.50	58	64	4.88	91.62	
+xdock	relax	alphafold3	cartesian	1312	67.30	86.20	165	12.58	14	1.07	13.34	44	58	4.42	90.62	
+xdock	relax	deepdock	cartesian	1312	18.37	67.68	303	23.09	3	0.23	23.32	30	30	2.29	69.97	inchi_convertible
+xdock	relax	neuralplexer	cartesian	1312	21.04	84.68	91	6.94	14	1.07	8.00	10	22	1.68	86.36	inchi_convertible
+xdock	relax	rfaa	cartesian	1311	24.03	81.85	179	13.65	14	1.07	14.72	10	15	1.14	82.99	
+xdock	relax	boltz1x	cartesian	1310	67.40	96.11	34	2.60	0	0.00	2.60	14	14	1.07	97.18	
+xdock	relax	diffdock	conformer	1312	49.85	97.41	6	0.46	13	0.99	1.45	2	13	0.99	98.40	
+xdock	relax	diffdock_l	conformer	1312	53.66	97.33	1	0.08	13	0.99	1.07	0	11	0.84	98.17	
+xdock	relax	diffdock_pocket	conformer	1306	60.11	97.32	1	0.08	16	1.23	1.30	1	11	0.84	98.16	inchi_convertible
+xdock	relax	surfdock	conformer	1304	75.61	96.40	2	0.15	11	0.84	0.92	1	6	0.46	96.86	inchi_convertible
+xdock	relax	DS	conformer	1283	42.17	98.36	11	0.86	5	0.39	1.25	5	5	0.39	98.75	inchi_convertible
+xdock	relax	gnina	conformer	1312	51.98	98.40	4	0.30	0	0.00	0.30	4	4	0.30	98.70	inchi_convertible
+xdock	relax	dynamicbind	conformer	1312	36.28	96.95	4	0.30	0	0.00	0.30	1	1	0.08	97.03	
+xdock	relax	interformer	conformer	1304	55.06	98.93	3	0.23	0	0.00	0.23	1	1	0.08	99.00	inchi_convertible
+xdock	relax	autodock	conformer	1310	28.93	98.47	1	0.08	13	0.99	1.07	0	0	0.00	98.47	inchi_convertible
+xdock	relax	equibind	conformer	1312	7.47	86.20	17	1.30	1	0.08	1.37	0	0	0.00	86.20	inchi_convertible
+xdock	relax	glide	conformer	1297	34.23	99.54	0	0.00	0	0.00	0.00	0	0	0.00	99.54	inchi_convertible
+xdock	relax	ifd	conformer	1280	39.38	99.84	0	0.00	0	0.00	0.00	0	0	0.00	99.84	inchi_convertible
+xdock	relax	moe	conformer	1312	29.50	98.86	2	0.15	0	0.00	0.15	0	0	0.00	98.86	
