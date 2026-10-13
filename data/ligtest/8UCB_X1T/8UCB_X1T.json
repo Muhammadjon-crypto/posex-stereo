@@ -1,0 +1,36 @@
+{
+  "sequences": [
+    {
+      "protein": {
+        "id": "AA",
+        "sequence": "ENKSLEVSDTRFHSFSFYELKNVTNNFDERPISVGGNKMGEGGFGVVYKGYVNNTTVAVKKLAAMVDITTEELKQQFDQEIKVMAKCQHENLVELLGFSSDGDDLCLVYVYMPNGSLLDRLSCLDGTPPLSWHMRCKIAQGAANGINFLHENHHIHRDIKSANILLDEAFTAKISDFGLARASEKFAQTVMTSRIVGTTAYMAPEALRGEITPKSDIYSFGVVLLEIITGLPAVDEHREPQLLLDIKEEIEDEEKTIEDYIDKKMNDADSTSVEAMYSVASQCLHEKKNKRPDIKKVQQLLQEMTAS",
+        "modifications": [
+          {
+            "ptmType": "TPO",
+            "ptmPosition": 189
+          },
+          {
+            "ptmType": "TPO",
+            "ptmPosition": 192
+          },
+          {
+            "ptmType": "SEP",
+            "ptmPosition": 193
+          }
+        ]
+      }
+    },
+    {
+      "ligand": {
+        "id": "Z",
+        "smiles": "CCOc1cc2nc(C[C@H]3CCOC3)cn2cc1NC(=O)c1cccc(C(F)F)n1"
+      }
+    }
+  ],
+  "name": "8UCB_X1T",
+  "modelSeeds": [
+    42
+  ],
+  "dialect": "alphafold3",
+  "version": 1
+}

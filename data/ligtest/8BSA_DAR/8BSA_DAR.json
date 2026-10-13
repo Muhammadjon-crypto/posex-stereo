@@ -1,0 +1,22 @@
+{
+  "sequences": [
+    {
+      "protein": {
+        "id": "AA",
+        "sequence": "GPLGSSELDKIQSELLNYTDDTLPAMENVDAIKDKMSYWRRTQFAVLPMKDEAQIRQTIERNNRVQAEINDSLVAYGKTVWPGEEEQTFKRLMGNWNAYTAVTDQFNQTLLTQGADDAYPILANSLSTFEALESDFTLLIGILHQAMDSNKVQILSSVKTLNSTSEFPGRLERPHRD"
+      }
+    },
+    {
+      "ligand": {
+        "id": "Z",
+        "smiles": "NC(=[NH2+])NCCC[C@@H](N)C(=O)O"
+      }
+    }
+  ],
+  "name": "8BSA_DAR",
+  "modelSeeds": [
+    42
+  ],
+  "dialect": "alphafold3",
+  "version": 1
+}

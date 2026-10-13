@@ -1,0 +1,22 @@
+{
+  "sequences": [
+    {
+      "protein": {
+        "id": "AA",
+        "sequence": "MGSSHHHHHHSSGLVPRGSHMVGLIWAQATSGVIGRGGDIPWRLPEDQAHFREITMGHTIVMGRRTWDSLPAKVRPLPGRRNVVLSRQADFMASGAEVVGSLEEALTSPETWVIGGGQVYALALPYATRCEVTEVDIGLPREAGDALAPVLDETWRGETGEWRFSRSGLRYRLYSYHRS"
+      }
+    },
+    {
+      "ligand": {
+        "id": "Z",
+        "smiles": "CCOC(=O)CCc1ccccc1OCCCOc1c(N)nc(N)nc1CC"
+      }
+    }
+  ],
+  "name": "5SCM_GHU",
+  "modelSeeds": [
+    42
+  ],
+  "dialect": "alphafold3",
+  "version": 1
+}
