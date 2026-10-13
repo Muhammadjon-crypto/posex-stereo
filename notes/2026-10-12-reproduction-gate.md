@@ -59,3 +59,39 @@ run in this environment. The gate was moved to the raw (no post-processing) comp
 This is arguably the cleaner test of inference reproduction, since it removes OpenMM as a
 second source of variance, but it IS a change from what was pre-registered and is logged
 as one. Relaxation is deferred, not abandoned; it matters later for the incumbent baseline.
+
+---
+
+## Aggregate-level seed variance, measured offline (no GPU)
+
+The subset the self-consistency run used is deterministic: a DataFrame built by iterating
+the prepared input directories in sorted order, then `.sample(n=200, random_state=7)`.
+Reconstructed it from the archived seed-42 table and verified against the five target IDs
+the notebook printed (`5SCM_GHU, 5SRH_TFA, 6ZRB_SAM, 7AYY_SEQ, 7BKU_PHN`) — exact match,
+so the comparison is like-for-like.
+
+    same 200 targets        RMSD<=2A    PB-valid
+    seed 42                   77.00%      60.00%
+    seed 43                   77.00%      61.50%
+    swing from the seed alone  0.00 pp     1.50 pp
+
+    ours vs the AUTHORS, 718 targets                   0.28 pp
+
+**Changing only the random seed moves PB-valid by 1.50 pp — more than five times our
+deviation from the authors, on identical code, identical hardware and identical targets.**
+
+RMSD<=2A is unchanged in aggregate while PB-valid moves, which matches the per-target
+pattern against the authors: 34 of 56 disagreements there had an identical RMSD outcome
+and differed only on a validity check.
+
+This is aggregate evidence and does not bound per-target agreement — a net difference of
+3 targets could be 3 flips or 30 symmetric ones. The per-target measurement is still
+required and is what `notebooks/unimol_selfconsistency_v2.ipynb` produces.
+
+## Note on method: four lost interactive sessions
+
+Kaggle recycled the interactive session four times, each wiping `/kaggle/working` and
+destroying ~45 minutes of inference. The v2 notebook is therefore self-contained: no
+attached inputs, no manual downloads, both seeds run and compared inside a single
+committed run, with the verdict printed into the permanent output. Anything over ten
+minutes gets committed, never run interactively.
