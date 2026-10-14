@@ -1,0 +1,9 @@
+biopandas==0.5.2
+biopython==1.88
+numpy==2.5.3
+pandas==3.0.5
+posebusters==0.6.5
+ProDy==2.6.1
+rdkit==2026.9.1
+scipy==1.18.1
+python 3.13.16
