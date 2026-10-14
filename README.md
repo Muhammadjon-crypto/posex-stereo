@@ -1,8 +1,24 @@
-# posex-stereo
+# PoseMend
 
 Stereochemistry in protein-ligand pose prediction: a cross-method analysis of the
 PoseX benchmark, and a post-hoc repair operator for methods that predict ligand
 coordinates directly.
+
+**PoseMend** is a tool, not a model: there is no training and there are no learned
+parameters. It is a detector plus a constrained optimiser (signed chiral volume,
+double-bond planarity, receptor clash; analytic gradients, L-BFGS-B), so there is
+nothing to overfit and nothing to retrain per method.
+
+What it does, on a predicted pose:
+
+1. detect inverted tetrahedral centres and E/Z double bonds, using only information
+   available at inference time — the ligand the method was *given*, never the crystal
+   answer;
+2. repair them in place, keeping the pose in its pocket;
+3. restore the input ligand's topology where the predictor's writer destroyed it.
+
+The repository name stays `posex-stereo` and the package stays `stereofix/`, so every
+committed result remains reproducible from the paths that produced it.
 
 ## Layout
 
