@@ -261,6 +261,13 @@ def write_pose(template_mol, X, path):
     Kekulisation is disabled: a number of PoseX ligands cannot be kekulised by RDKit, and
     PoseX's own extractor carries the same special case. Failing to write them would
     silently drop targets from the comparison.
+
+    NOTE: this unchecked writer produced the committed Uni-Mol results. It can emit a file
+    RDKit will not read back (aromatic bond type 4), which cost 50 TankBind targets before
+    it was caught. New work should use `write_pose_checked`. It is left as-is so the
+    Uni-Mol numbers stay exactly reproducible from the code that produced them; the
+    Uni-Mol poses it wrote are unaffected, because the 133 unreadable poses in that set
+    are unreadable in Uni-Mol's raw output too and were not introduced here.
     """
     m = Chem.Mol(template_mol)
     conf = m.GetConformer()
@@ -272,3 +279,42 @@ def write_pose(template_mol, X, path):
         w.write(m)
     finally:
         w.close()
+
+
+def write_pose_checked(template_mol, X, path, require_loadable=True):
+    """Write the pose and verify the FILE reloads, not just the in-memory molecule.
+
+    Returns (ok, mode). Tries kekulised output first and falls back to aromatic, keeping
+    whichever RDKit can read back with sanitisation.
+
+    This exists because `write_pose` silently produced 50 unreadable TankBind poses out of
+    718, none of which were unreadable before repair. PoseX's unimol extractor happens to
+    carry a no-sanitize fallback, so Uni-Mol survived it; the tankbind extractor does not,
+    and one unreadable molecule crashed the alignment stage outright, leaving 28 of 718
+    targets scored and an apparent "RMSD 0.70%" that was pure artefact.
+
+    Same lesson as topofix: validate the artefact the next tool will read, not the object
+    in memory. That is twice now, so the check lives in the writer rather than in a caller.
+    """
+    m = Chem.Mol(template_mol)
+    conf = m.GetConformer()
+    for i in range(m.GetNumAtoms()):
+        conf.SetAtomPosition(i, [float(v) for v in X[i]])
+
+    for kek in (True, False):
+        try:
+            w = Chem.SDWriter(path)
+            w.SetKekulize(kek)
+            try:
+                w.write(m)
+            finally:
+                w.close()
+        except Exception:
+            continue
+        if not require_loadable:
+            return True, ("kekulised" if kek else "aromatic")
+        if Chem.MolFromMolFile(path) is not None:
+            return True, ("kekulised" if kek else "aromatic")
+    # Nothing readable could be produced. Report it rather than leaving a file that will
+    # crash a downstream tool; the caller decides whether to fall back to the input pose.
+    return False, "unreadable"

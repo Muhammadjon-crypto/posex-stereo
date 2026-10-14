@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from posedetect import stereo_tuples, signed_volume
 from ezfix import ez_quads, ez_value, inverted_bonds
-from repair_poses import protein_atoms, write_pose
+from repair_poses import protein_atoms, write_pose_checked
 from repair_poses_v2 import repair_pose_v2
 from tankbind_detect import load_tankbind_pair
 
@@ -87,8 +87,17 @@ def main():
 
         prot = protein_atoms(f"{DATA}/{tid}/{tid}_protein.pdb", Xp.mean(axis=0))
         X, info = repair_pose_v2(pose, ref, targets, tup, ez_t, quads, protein_xyz=prot)
-        write_pose(pose, X, dst)
-        rows.append(dict(PDB_CCD_ID=tid, status="repaired",
+        ok, mode = write_pose_checked(pose, X, dst)
+        if not ok:
+            # the repaired pose cannot be written in a form RDKit reads back, so the
+            # original stands. Recorded, never shipped as a repair that silently breaks
+            # the downstream alignment stage.
+            with open(pose_p, "rb") as a, open(dst, "wb") as b:
+                b.write(a.read())
+            rows.append(dict(PDB_CCD_ID=tid, status="write_unreadable",
+                             centres=info["centres"], inverted=info["inverted"]))
+            continue
+        rows.append(dict(PDB_CCD_ID=tid, status="repaired", write_mode=mode,
                          centres=info["centres"], inverted=info["inverted"],
                          ez_bonds=info["ez_bonds"], ez_inverted=info["ez_inverted"],
                          ez_corrected=info["ez_corrected"],

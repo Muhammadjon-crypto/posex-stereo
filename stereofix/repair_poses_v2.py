@@ -145,8 +145,9 @@ def repair_pose_v2(pred, ref_heavy, targets, tuples, ez_targets, ez_quads_map,
                 if np.sign(ez_value(X0, ez_quads_map[b])) != ez_targets[b]]
 
     if not wrong_chi and not wrong_ez:
-        return X0.copy(), {"inverted": 0, "ez_inverted": 0, "corrected_total": len(keys),
-                           "ez_corrected": len(ez_keys), "centres": len(keys),
+        return X0.copy(), {"inverted": 0, "ez_inverted": 0, "corrected_total": 0,
+                           "ez_corrected": 0, "satisfied_total": len(keys),
+                           "ez_satisfied": len(ez_keys), "centres": len(keys),
                            "ez_bonds": len(ez_keys), "rmsd": 0.0, "max_disp": 0.0,
                            "ring_constrained": [], "ez_ring_constrained": []}
 
@@ -200,15 +201,25 @@ def repair_pose_v2(pred, ref_heavy, targets, tuples, ez_targets, ez_quads_map,
             Xs = res.x.reshape(-1, 3)
         X = Xs
 
+        # `ok_*` count every satisfied centre/bond, including ones that were already
+        # correct and were never touched. `fixed_*` count only the ones that were WRONG
+        # on input and are right on output -- which is what "corrected" should mean, and
+        # what the earlier logs mislabelled (they reported 1063/1063 "corrected" out of
+        # 1063 evaluable centres, and 67 E/Z "corrected" from 33 inverted).
         ok_chi = int(np.sum([np.sign(signed_volume(X, tuples[c])) for c in keys]
                             == np.array(want))) if keys else 0
         ok_ez = int(np.sum([np.sign(ez_value(X, ez_quads_map[b])) for b in ez_keys]
                            == np.array(ez_want))) if ez_keys else 0
+        fixed_chi = sum(1 for k in wrong_chi
+                        if np.sign(signed_volume(X, tuples[keys[k]])) == want[k])
+        fixed_ez = sum(1 for k in wrong_ez
+                       if np.sign(ez_value(X, ez_quads_map[ez_keys[k]])) == ez_want[k])
         rm = float(np.sqrt(np.mean(np.sum((X - X0) ** 2, axis=1))))
         score = (-(ok_chi + ok_ez), rm)
         if binfo is None or score < binfo["_s"]:
-            best, binfo = X, {"_s": score, "corrected_total": ok_chi,
-                              "ez_corrected": ok_ez, "rmsd": rm,
+            best, binfo = X, {"_s": score, "satisfied_total": ok_chi,
+                              "ez_satisfied": ok_ez, "corrected_total": fixed_chi,
+                              "ez_corrected": fixed_ez, "rmsd": rm,
                               "max_disp": float(np.max(np.linalg.norm(X - X0, axis=1)))}
 
     info = {k: v for k, v in binfo.items() if k != "_s"}
