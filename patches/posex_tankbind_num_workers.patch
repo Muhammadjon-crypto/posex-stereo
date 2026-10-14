@@ -1,0 +1,13 @@
+diff --git a/scripts/run_tankbind/run_tankbind.py b/scripts/run_tankbind/run_tankbind.py
+index 80c937d..c51b7cc 100644
+--- a/scripts/run_tankbind/run_tankbind.py
++++ b/scripts/run_tankbind/run_tankbind.py
+@@ -142,7 +142,7 @@ class TankBindRunner():
+ 
+     def predict(self, dataset, device="cpu"):
+         data_loader = DataLoader(dataset, batch_size=1, 
+-                                follow_batch=['x', 'y', 'compound_pair'], shuffle=False, num_workers=8, pin_memory=True)
++                                follow_batch=['x', 'y', 'compound_pair'], shuffle=False, num_workers=2, pin_memory=True)
+         logging.basicConfig(level=logging.INFO)
+         model = get_model(0, logging, device)
+         model.eval()
