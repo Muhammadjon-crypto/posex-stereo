@@ -42,10 +42,33 @@ RDLogger.DisableLog("rdApp.*")
 DATA = "/home/claude/posexdata/posex_set/posex_self_docking_set"
 
 
+def aromatic_quads(mol):
+    """Consecutive atom quadruples around every aromatic ring.
+
+    Each quadruple is four atoms that are coplanar in any chemically sensible aromatic
+    ring, so the signed volume determinant over them is zero there and grows as the ring
+    buckles. Reusing the determinant rather than fitting a plane means the gradient is the
+    one already implemented and gradient-checked for `w_plan`; no new math is introduced.
+
+    Added for v2.1 after v2 bent two fused aromatic rings on 7ZWG_QY2 (cross-docking).
+    Pre-registered in notes/2026-10-28-prereg-v21-aromatic.md before implementation.
+    """
+    quads = []
+    for ring in mol.GetRingInfo().AtomRings():
+        if not all(mol.GetAtomWithIdx(i).GetIsAromatic() for i in ring):
+            continue
+        n = len(ring)
+        if n < 4:
+            continue
+        for i in range(n):
+            quads.append((ring[i], ring[(i + 1) % n], ring[(i + 2) % n], ring[(i + 3) % n]))
+    return quads
+
+
 def _energy_factory(Xref, tuples_arr, want_chi, ez_quad_arr, want_ez,
                     si, sd, fi, fl, P, tree,
                     w_disp, w_stiff, w_far, w_prot, w_chi, w_ez, w_plan,
-                    v_margin, ez_margin, prot_cut):
+                    v_margin, ez_margin, prot_cut, arom_arr=None, w_arom=0.0):
     T = tuples_arr
     W = want_chi
 
@@ -120,6 +143,22 @@ def _energy_factory(Xref, tuples_arr, want_chi, ez_quad_arr, want_ez,
                 g[i0] += f * da; g[i1] += f * db; g[i2] += f * dc
                 g[i3] += -f * (da + db + dc)
 
+        # v2.1: hold aromatic rings flat. Same determinant, same gradient, driven to zero.
+        # Without it the E/Z and clash terms can lower the objective by buckling a ring,
+        # which is what cost 7ZWG_QY2 under v2. w_arom defaults to 0.0, so v2 behaviour is
+        # reproduced exactly by this file and every v2 result remains regenerable from it.
+        if w_arom > 0.0 and arom_arr is not None and len(arom_arr):
+            for k in range(len(arom_arr)):
+                i0, i1, i2, i3 = arom_arr[k]
+                u = X[i0] - X[i3]; va = X[i1] - X[i3]; wa = X[i2] - X[i3]
+                cr = np.cross(va, wa)
+                V = float(np.dot(u, cr))
+                e += w_arom * V * V
+                f = 2.0 * w_arom * V
+                da = cr; db = np.cross(wa, u); dc = np.cross(u, va)
+                g[i0] += f * da; g[i1] += f * db; g[i2] += f * dc
+                g[i3] += -f * (da + db + dc)
+
         return e, g.ravel()
 
     return energy
@@ -128,7 +167,7 @@ def _energy_factory(Xref, tuples_arr, want_chi, ez_quad_arr, want_ez,
 def repair_pose_v2(pred, ref_heavy, targets, tuples, ez_targets, ez_quads_map,
                    protein_xyz=None, w_disp=1.0, w_stiff=60.0, w_far=40.0, w_prot=60.0,
                    w_chi_hi=400.0, w_chi_lo=120.0, w_ez_hi=400.0, w_ez_lo=120.0,
-                   w_plan=80.0, ez_margin=2.5,
+                   w_plan=80.0, w_arom=0.0, ez_margin=2.5,
                    prot_cut=3.0, maxiter=600, max_starts=3):
     X0 = pred.GetConformer().GetPositions()
 
@@ -177,6 +216,8 @@ def repair_pose_v2(pred, ref_heavy, targets, tuples, ez_targets, ez_quads_map,
     W = np.array(want, float) if want else np.zeros(0)
     EQ = np.array(ez_quad, int) if ez_quad else np.zeros((0, 4), int)
     EW = np.array(ez_want, float) if ez_want else np.zeros(0)
+    _aq = aromatic_quads(pred) if w_arom > 0.0 else []
+    AQ = np.array(_aq, int) if _aq else np.zeros((0, 4), int)
 
     n_alt = max([len(v) for v in per.values()] + [1])
     best, binfo = None, None
@@ -195,7 +236,7 @@ def repair_pose_v2(pred, ref_heavy, targets, tuples, ez_targets, ez_quads_map,
                              (w_chi_lo, w_ez_lo, maxiter // 2)):
             en = _energy_factory(X0, T, W, EQ, EW, si, sd, fi, fl, P, tree,
                                  w_disp, w_stiff, w_far, w_prot, w_c, w_e, w_plan,
-                                 2.0, ez_margin, prot_cut)
+                                 2.0, ez_margin, prot_cut, AQ, w_arom)
             res = minimize(en, Xs.ravel(), jac=True, method="L-BFGS-B",
                            options={"maxiter": it, "maxfun": it * 2})
             Xs = res.x.reshape(-1, 3)
@@ -230,7 +271,7 @@ def repair_pose_v2(pred, ref_heavy, targets, tuples, ez_targets, ez_quads_map,
 
 
 def main(out_dir="/home/claude/poses_repaired_v2",
-         log_path="/home/claude/repair_log_v2.csv"):
+         log_path="/home/claude/repair_log_v2.csv", w_arom=0.0):
     os.makedirs(out_dir, exist_ok=True)
     rows = []
     ids = sorted(f[:-4] for f in os.listdir("/home/claude/poses_seed42")
@@ -267,7 +308,7 @@ def main(out_dir="/home/claude/poses_repaired_v2",
         centroid = Xp.mean(axis=0)
         prot = protein_atoms(f"{DATA}/{tid}/{tid}_protein.pdb", centroid)
         X, info = repair_pose_v2(pred, refH, targets, tup, ez_t, quads,
-                                 protein_xyz=prot)
+                                 protein_xyz=prot, w_arom=w_arom)
         write_pose(pred, X, dst)
         rows.append(dict(PDB_CCD_ID=tid, status="repaired",
                          centres=info["centres"], inverted=info["inverted"],
