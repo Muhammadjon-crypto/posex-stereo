@@ -67,3 +67,30 @@ Identical on PoseX success (23.53% both) and chirality (100% both). v2.1 is ahea
 ring flatness (88.24% vs 81.18%) and E/Z (97.65% vs 96.47%). Consistent with every other
 set: the aromatic term protects a validity property without touching the stereochemistry
 mechanism.
+
+---
+
+## Addendum, same day: the missing gate has been run
+
+The limitation above -- that no published-number reproduction gate was obtainable for
+Astex -- is resolved. PoseX's released per-method result CSVs were located
+(`posex_results/no_post_processing/astex`, linked from its README) and the published
+TankBind Astex figures recomputed from them.
+
+| metric | published | ours | delta |
+|---|---|---|---|
+| RMSD <= 2 A | 56.47% | 54.12% | -2.35 pp |
+| PB valid | 8.24% | 8.24% | **0.00 pp** |
+| chirality failure | 30.59% | 31.76% | +1.17 pp |
+| PoseX success | 5.88% | 8.24% | +2.36 pp |
+
+**Gate PASSES**, in line with the three earlier gates. PB validity matches exactly; the
+largest discrepancy is 2.36 pp on a 7-target base at n = 85.
+
+This was run *after* the Astex repair result, not before, so it is a retrospective gate
+and is labelled as one. It does not change any repair number; it removes the stated
+caveat that Astex had one fewer check than the other sets.
+
+Note also that the published raw chirality failure (30.59%) is close to our measured
+31.76%, confirming that the 85 Astex targets were not unusually easy or hard for TankBind
+in the one respect this project repairs.
