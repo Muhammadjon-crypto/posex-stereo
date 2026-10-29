@@ -1,0 +1,5 @@
+metric,published,ours,delta_pp
+rmsd_le_2A,56.47,54.12,-2.35
+pb_valid,8.24,8.24,0.00
+chirality_failure,30.59,31.76,1.17
+posex_success,5.88,8.24,2.36
