@@ -1,0 +1,1432 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{times}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{siunitx}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric}
+\usepackage[hidelinks]{hyperref}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{multirow}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+
+\sisetup{detect-weight=true,detect-family=true}
+
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\newtheorem{remark}{Remark}
+
+\definecolor{cartred}{HTML}{C0392B}
+\definecolor{torsgreen}{HTML}{1E8449}
+\definecolor{accentblue}{HTML}{1F6FEB}
+\definecolor{softgrey}{HTML}{B9B5AC}
+
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{\small PoseMend: post-hoc stereochemistry repair}
+\lhead{\small Tursunbadalov \& Tursunbadalov}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\title{\vspace{-1.5em}\textbf{PoseMend: Post-Hoc Repair of Ligand Stereochemistry\\ in Protein--Ligand Docking}\\[0.4em]
+\large A Parameterisation Account of Which Docking Methods\\ Produce the Wrong Enantiomer}
+
+\author{
+  Muhammadjon Tursunbadalov\thanks{\texttt{yaiuftuto@gmail.com}} \and
+  Mustafojon Tursunbadalov\thanks{\texttt{yunmt123@gmail.com}}
+  \\[0.6em]
+  \normalsize School of Science and Technology, Champions College Prep\\
+  \normalsize Houston, Texas, United States
+}
+
+\date{\today}
+
+\begin{document}
+\maketitle
+\thispagestyle{fancy}
+
+\begin{abstract}
+\noindent
+A molecule and its mirror image are different compounds with different biology, so a
+docking pose that inverts a stereocentre describes the wrong molecule regardless of how
+accurately it is positioned. We show that susceptibility to this failure is determined by
+a method's \emph{output parameterisation} rather than by its accuracy, its architecture,
+or whether it is physics-based or learned. A method that emits Cartesian atom coordinates
+can reach the mirror arrangement; a method that emits a rigid-body placement and torsion
+angles applied to a graph-built conformer provably cannot, because every such operation
+has determinant $+1$ and therefore preserves the sign of the signed chiral volume.
+Recomputing chirality failure from the released per-method result files of the PoseX
+benchmark, we find all ten Cartesian-output methods fail on \SIrange{1.68}{37.60}{\percent}
+of poses while thirteen of fourteen torsion/rigid-body methods fail on
+\SIrange{0.00}{0.29}{\percent} (Mann--Whitney $p = \num{9.3e-5}$ on self-docking,
+$p = \num{7.6e-5}$ on cross-docking, with the single counterexample scored against the
+hypothesis). Per-method rates agree across the two benchmarks at Spearman
+$\rho = 0.941$.
+
+Guided by this account we introduce \textsc{PoseMend}, a post-hoc operator that repairs
+the defect after prediction. It inverts each offending stereocentre by reflecting the
+smaller substituent subtree --- an exact operation on the chiral volume --- then relaxes
+the result under restraints that preserve bond geometry, pocket placement and the
+receptor clash profile. It has no learned parameters and requires no retraining or access
+to the predictor. Across four benchmark sets spanning two docking methods and both
+self- and cross-docking, chirality failure falls from \SIrange{20.9}{37.1}{\percent} to
+\SIrange{0.0}{1.0}{\percent}. On the Astex Diverse Set, held out and pre-registered before
+use, PoseX success rises from \SI{8.24}{\percent} to \SI{23.53}{\percent}
+($+13$ targets, $0$ lost, $p = \num{2.4e-4}$) and chirality failure reaches exactly zero.
+Achiral ligands are returned byte-identical in every set.
+
+We report two negative results in full. An earlier version of our own operator silently
+degraded aromatic ring planarity on up to \SI{8.1}{\percent} of targets, a regression
+invisible in the aggregate success rate and detected only by per-check auditing; and the
+parameterisation account admits one unexplained counterexample, DeepDock, whose optimiser
+we verify cannot invert a stereocentre yet which fails on \SI{22.98}{\percent} and
+\SI{23.02}{\percent} of poses on the two benchmarks --- figures stable to within
+$0.04$ percentage points.
+
+\vspace{0.6em}
+\noindent\textbf{Keywords:} molecular docking, stereochemistry, chirality, pose validity,
+structure-based drug design, benchmarking, PoseBusters, PoseX
+\end{abstract}
+
+\vspace{0.5em}
+\tableofcontents
+\newpage
+
+\section{Introduction}
+\label{sec:intro}
+
+Structure-based drug design asks where a candidate molecule binds in a protein pocket and
+in what conformation. Over the past five years the field's answer has shifted from
+physics-based search to learned prediction, and on standard benchmarks the learned
+methods now win: on the cross-docking split of PoseX, nine AI methods exceed the best
+physics-based baseline \cite{posex2026}.
+
+That scoreboard is computed almost entirely from a single quantity. A pose is conventionally
+counted correct when the root-mean-square deviation (RMSD) between its heavy atoms and the
+crystallographic ligand falls below \SI{2}{\angstrom}. RMSD measures where atoms are. It does
+not ask whether the arrangement of those atoms still describes the molecule the method was
+given.
+
+It need not. A tetrahedral carbon bearing four distinct substituents admits two spatial
+arrangements that are mirror images and cannot be superimposed by any rotation. The two are
+distinct chemical entities --- enantiomers --- and in a biological setting they are
+routinely not interchangeable. Most chiral drugs are marketed as a single enantiomer
+because the other is inactive, differently active, or harmful. A predicted pose that
+inverts such a centre is not a slightly worse answer to the docking question; it is a
+confident answer about a molecule nobody asked about.
+
+PoseBusters \cite{posebusters2024} made this measurable by shipping twenty-five physical
+and chemical checks alongside RMSD, among them a comparison of the predicted pose's
+stereocentres against the reference molecule. PoseX \cite{posex2026} adopted the stricter
+joint criterion: a pose counts as a success only when RMSD $\leq \SI{2}{\angstrom}$
+\emph{and} all PoseBusters checks pass. Under that criterion stereochemical failure is not
+a footnote. For the methods we examine it accounts for a double-digit percentage of all
+predictions.
+
+\subsection{Two questions}
+
+This paper addresses two questions that turn out to be the same question.
+
+\paragraph{Which methods produce the wrong enantiomer, and why?}
+The answer is not ``the less accurate ones'' and not ``the learned ones''. Section
+\ref{sec:theory} argues that it is settled by what a method emits. If the output is a set
+of Cartesian coordinates, the mirror arrangement lies inside the output space and nothing
+in the parameterisation excludes it. If the output is a rigid-body transform together with
+torsion angles applied to a conformer built from the molecular graph, the mirror
+arrangement is unreachable: rotations, translations and bond rotations are all
+orientation-preserving, and the sign of the signed chiral volume is invariant under every
+one of them. This is a statement about reachability, not about training or likelihood, and
+it is therefore falsifiable across every method in a benchmark. Section
+\ref{sec:crossmethod} tests it on twenty-four released result sets.
+
+\paragraph{Can the defect be removed without retraining?}
+If the error is a discrete sign error at a small number of centres rather than diffuse
+inaccuracy, then repairing it does not require a better predictor --- it requires a
+geometric operation applied afterwards. Sections \ref{sec:operator}--\ref{sec:results}
+develop and evaluate that operator.
+
+\subsection{Contributions}
+
+\begin{enumerate}[leftmargin=1.4em,itemsep=0.35em]
+  \item \textbf{A parameterisation account of stereochemical failure}, stated as a
+  reachability argument (Proposition \ref{prop:invariance}) and tested across all
+  twenty-four per-method result sets released by PoseX, on two benchmarks, with
+  complete separation between the two parameterisation classes except for a single
+  counterexample that we report rather than exclude.
+
+  \item \textbf{\textsc{PoseMend}}, a predictor-agnostic repair operator with zero learned
+  parameters, which reduces chirality failure to at or near zero on four benchmark sets
+  without retuning between them, and which is provably inert on molecules with nothing to
+  repair.
+
+  \item \textbf{A pre-registered evaluation protocol} for post-hoc repair, including
+  reproduction gates against published numbers, held-out validation, specificity controls,
+  and criteria fixed before data collection --- with every failed criterion reported as
+  failed.
+
+  \item \textbf{A documented regression in our own method.} Per-check auditing revealed
+  that our first operator depressed aromatic ring planarity below that of the input it
+  repaired, on up to \SI{8.1}{\percent} of targets, while its headline success rate rose.
+  We characterise the regression, fix it, and argue that aggregate validity rates are
+  structurally incapable of exposing this class of error.
+
+  \item \textbf{An unexplained counterexample, stated as such.} DeepDock's optimiser
+  operates only on rigid-body and torsional degrees of freedom --- which we verify from
+  its source --- yet it fails the chirality check at a rate indistinguishable across two
+  benchmarks. We rule out three candidate explanations and leave the problem open.
+\end{enumerate}
+
+\subsection{What this work does not claim}
+
+Three disclaimers are load-bearing and we place them before the results rather than after.
+
+First, \textsc{PoseMend} does not improve docking accuracy. Across all four benchmark sets
+the fraction of poses within \SI{2}{\angstrom} moves by at most $0.4$ percentage points.
+The gain is obtained entirely through the validity gate. A reader who takes the headline
+numbers as evidence of better pose prediction has misread them.
+
+Second, the operator is not a model. It has no learned parameters, is not trained, and
+cannot be fine-tuned. Its weights were fixed once and frozen.
+
+Third, every number here measures agreement with a crystal structure under one scoring
+protocol. Nothing in this work demonstrates that repaired poses lead to better compounds,
+and we make no claim about downstream screening performance.
+
+\section{Background}
+\label{sec:background}
+
+\subsection{The scoring criterion}
+
+Let $\mathbf{X} \in \mathbb{R}^{n \times 3}$ be the predicted heavy-atom coordinates of a
+ligand with $n$ atoms and $\mathbf{X}^{\star}$ the crystallographic reference. The
+conventional accuracy criterion is
+\begin{equation}
+  \mathrm{RMSD}(\mathbf{X}, \mathbf{X}^{\star}) =
+  \min_{\pi \in \mathrm{Aut}(G)}
+  \sqrt{\tfrac{1}{n} \textstyle\sum_{i=1}^{n} \lVert \mathbf{x}_{\pi(i)} - \mathbf{x}^{\star}_{i} \rVert^2}
+  \;\leq\; \SI{2}{\angstrom},
+\end{equation}
+minimised over the automorphism group of the molecular graph $G$ so that symmetry-equivalent
+atoms are not penalised.
+
+PoseX defines success as this criterion conjoined with the full PoseBusters battery:
+\begin{equation}
+  \mathrm{Success} \;=\; \big[\mathrm{RMSD} \leq \SI{2}{\angstrom}\big]
+  \;\wedge\; \bigwedge_{k=1}^{20} c_k(\mathbf{X}),
+  \label{eq:success}
+\end{equation}
+where $c_k$ are the validity checks aggregated in PoseX's released scoring code --- chemical
+consistency (sanitisation, molecular formula, bond network, tetrahedral chirality,
+double-bond stereochemistry), intramolecular geometry (bond lengths, bond angles, internal
+clash, aromatic ring flatness, double-bond flatness, internal energy), and intermolecular
+validity (minimum distances to protein and cofactors, volume overlaps).
+
+Two properties of Eq.~\eqref{eq:success} matter for everything that follows. It is a
+conjunction, so a single failing check is fatal; and it is a conjunction \emph{of a
+conjunction}, so a target already failing one check is unaffected by another check
+flipping. The second property is what allowed a regression in our own operator to remain
+invisible for several weeks (Section \ref{sec:regression}).
+
+\subsection{The chirality check}
+
+PoseBusters' \texttt{tetrahedral\_chirality} check compares the stereocentre assignments of
+the predicted pose against those of the reference molecule, with assignment performed from
+3D geometry rather than from stored bond-wedge annotations. A pose fails when a centre's
+assignment disagrees with the reference, including the case where the predicted geometry is
+too close to planar for an assignment to be made at all. This distinction becomes relevant
+in Section \ref{sec:regression}: an operator can satisfy a sign constraint while landing at
+a torsion where no assignment is possible, which the check records as a failure.
+
+\subsection{Benchmark sets}
+
+PoseX comprises three sets. The self-docking set (718 targets) pairs each ligand with the
+protein structure it was crystallised in. The cross-docking set (1312 targets) pairs each
+ligand with a structure of the same protein crystallised with a \emph{different} ligand, so
+the pocket has not been shaped around the molecule being placed --- the harder and more
+realistic setting. The Astex Diverse Set (85 targets) is a long-standing independent
+benchmark of structurally diverse, pharmaceutically relevant complexes.
+
+We use all three. Astex is reserved as a held-out set and is used exactly once, after
+pre-registration, for reasons set out in Section \ref{sec:design}.
+
+\subsection{Related work}
+
+\paragraph{Pose validity as a first-class criterion.} PoseBusters \cite{posebusters2024}
+established that high RMSD agreement is compatible with physically implausible structures,
+and that several learned methods produce poses violating basic chemistry. PoseX
+\cite{posex2026} adopted the joint criterion and extended evaluation to cross-docking.
+Our work takes the chirality check from that battery and asks what determines a method's
+rate of failing it.
+
+\paragraph{Post-processing of predicted poses.} The standard remedy is force-field
+relaxation, which PoseX evaluates as an optional stage. Relaxation improves clash and
+internal-energy checks but is not designed to correct stereochemistry: a local minimiser
+starting from an inverted centre has no path to the correct configuration without crossing
+a large barrier, and in practice PoseX reports that chirality errors persist through
+relaxation for several methods. \textsc{PoseMend} differs in performing a discrete,
+exact inversion before any continuous relaxation, which is what makes the barrier
+irrelevant.
+
+\paragraph{Stereochemistry in generative chemistry.} Chirality-aware representations have
+received attention in molecular generation, where the analogous failure is producing an
+invalid or unintended stereoisomer. Boltz-1x \cite{boltz1x} is the closest work in the
+docking setting: it applies inference-time steering toward physical validity, including
+chirality, within the model. Our account predicts its position in Figure
+\ref{fig:methods}, and our operator can be read as the model-external counterpart of the
+same idea.
+
+\paragraph{Torsional parameterisations.} DiffDock \cite{diffdock} and its successors
+define diffusion over the product space of translations, rotations and torsion angles
+explicitly to keep bond lengths and angles physical. Stereochemical invariance is a
+consequence of that choice rather than a stated goal; Proposition \ref{prop:invariance}
+makes the consequence precise, and Figure \ref{fig:methods} shows it holding exactly
+across every method in that family.
+
+\section{Theory: parameterisation determines reachability}
+\label{sec:theory}
+
+\subsection{The signed chiral volume}
+
+Let a stereocentre have neighbours at positions $\mathbf{a}, \mathbf{b}, \mathbf{c},
+\mathbf{d} \in \mathbb{R}^3$, ordered canonically by the molecular graph. Define the signed
+chiral volume
+\begin{equation}
+  V(\mathbf{a},\mathbf{b},\mathbf{c},\mathbf{d})
+  \;=\; (\mathbf{a}-\mathbf{d}) \cdot \big[(\mathbf{b}-\mathbf{d}) \times (\mathbf{c}-\mathbf{d})\big]
+  \;=\; \det
+  \begin{bmatrix}
+    \mathbf{a}-\mathbf{d} & \mathbf{b}-\mathbf{d} & \mathbf{c}-\mathbf{d}
+  \end{bmatrix}.
+  \label{eq:chiralvolume}
+\end{equation}
+Its magnitude is six times the volume of the tetrahedron spanned by the four neighbours;
+only its \emph{sign} carries stereochemical meaning. Two configurations of the same centre
+are mirror images precisely when their signed chiral volumes have opposite signs, and
+$V = 0$ exactly when the four neighbours are coplanar, which is the degenerate case in which
+no assignment exists.
+
+\subsection{Invariance under the torsional parameterisation}
+
+\begin{proposition}[Sign invariance]
+\label{prop:invariance}
+Let $T$ be any composition of (i) rigid-body rotations $\mathbf{x} \mapsto \mathbf{R}\mathbf{x}$
+with $\mathbf{R} \in SO(3)$, (ii) translations $\mathbf{x} \mapsto \mathbf{x} + \mathbf{t}$,
+and (iii) rotations of a subtree about a single, non-ring bond. Then for every stereocentre,
+$\operatorname{sign} V(T\mathbf{a}, T\mathbf{b}, T\mathbf{c}, T\mathbf{d})
+= \operatorname{sign} V(\mathbf{a},\mathbf{b},\mathbf{c},\mathbf{d})$.
+\end{proposition}
+
+\begin{proof}
+Translations cancel in Eq.~\eqref{eq:chiralvolume}, which depends only on the differences
+$\mathbf{a}-\mathbf{d}$, $\mathbf{b}-\mathbf{d}$, $\mathbf{c}-\mathbf{d}$. For a global
+rotation,
+\[
+  \det\!\begin{bmatrix}\mathbf{R}(\mathbf{a}-\mathbf{d}) & \mathbf{R}(\mathbf{b}-\mathbf{d}) & \mathbf{R}(\mathbf{c}-\mathbf{d})\end{bmatrix}
+  = \det(\mathbf{R}) \cdot V = V,
+\]
+since $\det \mathbf{R} = +1$ for $\mathbf{R} \in SO(3)$. For a torsional rotation about a
+non-ring single bond: removing that bond partitions the molecular graph into two connected
+components, and the operation applies a single rotation $\mathbf{R}_\theta \in SO(3)$ about
+the bond axis to one component while fixing the other. A stereocentre lies entirely within
+one component together with all four of its neighbours --- this is where acyclicity of the
+bond is used, since a ring bond's removal leaves the graph connected and the centre's
+neighbours may be split --- so its four neighbour positions undergo a common rigid motion,
+and the previous case applies. Composition preserves the sign, as each factor does.
+\end{proof}
+
+\begin{corollary}
+\label{cor:unreachable}
+A method whose output is a rigid-body placement together with torsion angles about
+non-ring single bonds, applied to a conformer generated from the molecular graph with
+correct stereochemistry, cannot emit a pose with an inverted stereocentre.
+\end{corollary}
+
+The force of Corollary \ref{cor:unreachable} is that it concerns reachability, not
+probability. No amount of training, mis-training, or adversarial input can make such a
+method return the wrong enantiomer, because the wrong enantiomer is not in its image.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\small]
+  \tikzset{
+    panel/.style={draw=black!45, rounded corners=3pt, inner sep=10pt},
+    atom/.style={circle, draw, minimum size=15pt, inner sep=0pt, font=\footnotesize},
+  }
+  % left panel
+  \node[panel, minimum width=6.6cm, minimum height=6.8cm] (L) at (0,0) {};
+  \node[anchor=north west, font=\small\bfseries] at ($(L.north west)+(0.25,-0.2)$) {Outputs atom coordinates};
+  \node[anchor=north west, font=\scriptsize, text=black!60] at ($(L.north west)+(0.25,-0.62)$)
+    {$x,y,z$ predicted for every atom};
+  \begin{scope}[shift={(0,0.55)}]
+    \node[atom, draw=cartred, text=cartred] (La) at (0,1.05) {a};
+    \node[atom, draw=cartred, text=cartred] (Lc) at (-0.95,-0.5) {c};
+    \node[atom, draw=cartred, text=cartred] (Lb) at (0.95,-0.5) {b};
+    \node[atom, draw=cartred, text=cartred] (Ld) at (0,-1.1) {d};
+    \fill[cartred] (0,0) circle (1.6pt);
+    \draw[cartred] (0,0) -- (La); \draw[cartred] (0,0) -- (Lc);
+    \draw[cartred] (0,0) -- (Lb); \draw[cartred, dashed] (0,0) -- (Ld);
+  \end{scope}
+  \node[anchor=north, font=\scriptsize, text=black!60] at (0,-1.25)
+    {nothing forbids the mirror arrangement};
+  \node[anchor=north, font=\scriptsize\bfseries, text=cartred] at (0,-1.95)
+    {$\operatorname{sign} V$ can flip};
+  \node[anchor=north, font=\scriptsize, text=black!60] at (0,-2.5)
+    {observed: 1.68--37.60\,\% of poses};
+
+  % right panel
+  \node[panel, minimum width=6.6cm, minimum height=6.8cm] (R) at (7.6,0) {};
+  \node[anchor=north west, font=\small\bfseries] at ($(R.north west)+(0.25,-0.2)$) {Outputs torsions + placement};
+  \node[anchor=north west, font=\scriptsize, text=black!60] at ($(R.north west)+(0.25,-0.62)$)
+    {3 rotations, 3 translations, torsions};
+  \begin{scope}[shift={(7.6,0.55)}]
+    \node[atom, draw=torsgreen, text=torsgreen] (Ra) at (0,1.05) {a};
+    \node[atom, draw=torsgreen, text=torsgreen] (Rb) at (-0.95,-0.5) {b};
+    \node[atom, draw=torsgreen, text=torsgreen] (Rc) at (0.95,-0.5) {c};
+    \node[atom, draw=torsgreen, text=torsgreen] (Rd) at (0,-1.1) {d};
+    \fill[torsgreen] (0,0) circle (1.6pt);
+    \draw[torsgreen] (0,0) -- (Ra); \draw[torsgreen] (0,0) -- (Rb);
+    \draw[torsgreen] (0,0) -- (Rc); \draw[torsgreen, dashed] (0,0) -- (Rd);
+  \end{scope}
+  \node[anchor=north, font=\scriptsize, text=black!60] at (7.6,-1.25)
+    {every operation has $\det = +1$};
+  \node[anchor=north, font=\scriptsize\bfseries, text=torsgreen] at (7.6,-1.95)
+    {$\operatorname{sign} V$ is invariant};
+  \node[anchor=north, font=\scriptsize, text=black!60] at (7.6,-2.5)
+    {observed: 0.00--0.29\,\% of poses};
+\end{tikzpicture}
+\caption{The two output parameterisations, with the substituent order reversed between
+them to indicate opposite handedness. Left: a method emitting atom coordinates can reach
+either configuration, because the mirror arrangement lies inside its output space. Right:
+a method emitting a rigid-body placement and torsion angles about non-ring bonds cannot,
+by Proposition \ref{prop:invariance}. Observed rates are from Figure \ref{fig:methods}.}
+\label{fig:mechanism}
+\end{figure}
+
+\subsection{The Cartesian case}
+
+A method whose output is $\mathbf{X} \in \mathbb{R}^{n \times 3}$ --- directly predicted,
+denoised from noise, or reconstructed from a predicted interatomic distance matrix --- has
+no such constraint. For any pose $\mathbf{X}$ the reflected pose $\mathbf{X}\mathbf{M}$
+with $\det \mathbf{M} = -1$ is an equally admissible output, and it inverts every
+stereocentre simultaneously. Partial inversions, affecting a subset of centres, are
+likewise reachable.
+
+The distance-matrix case deserves explicit mention because it is easy to miss. A matrix of
+interatomic distances is invariant under reflection: $\lVert \mathbf{x}_i - \mathbf{x}_j
+\rVert = \lVert \mathbf{M}\mathbf{x}_i - \mathbf{M}\mathbf{x}_j \rVert$ for orthogonal
+$\mathbf{M}$. A method that predicts distances and then embeds them into coordinates has
+therefore discarded, at the representation level, exactly the information that
+distinguishes a molecule from its mirror image; any chirality in the output is an artefact
+of the embedding step rather than a prediction. Both TankBind and Uni-Mol fall in this
+class, and they exhibit the two highest chirality failure rates among the methods we
+examine.
+
+\begin{remark}
+Corollary \ref{cor:unreachable} is conditional on the input conformer having correct
+stereochemistry. A torsional method fed a mis-built conformer will faithfully preserve the
+error. This conditional is not idle: it is the first hypothesis we test when confronted
+with a counterexample in Section \ref{sec:deepdock}.
+\end{remark}
+
+\subsection{Why repair is possible, and cheap}
+
+Proposition \ref{prop:invariance} also explains why the defect is correctable after the
+fact. A stereochemical error is not diffuse inaccuracy spread over a molecule; it is a
+discrete sign error at a small number of identifiable centres. Flipping the sign of $V$ at
+one centre is an exact geometric operation --- reflect the subtree hanging off one
+substituent through the plane of the other three --- and the only subsequent work is
+repairing local strain that the flip introduces. This is the design of the operator in
+Section \ref{sec:operator}, and it is why the operator needs no learned parameters.
+
+\section{The \textsc{PoseMend} operator}
+\label{sec:operator}
+
+\subsection{Inputs and scope}
+
+\textsc{PoseMend} takes a predicted pose $\mathbf{X}_0$, the molecule the predictor was
+asked to place (its graph and intended stereochemistry), and optionally the receptor
+structure the prediction was made against. It returns a repaired pose $\mathbf{X}$.
+
+It never sees the crystallographic ligand. The stereochemical target is read from the
+reference molecule each method is given as input --- for Uni-Mol, the starting conformer
+supplied by the benchmark; for TankBind, the RDKit conformer the method itself builds from
+the ligand SMILES. Using the crystal ligand would be using the answer, and would
+invalidate the evaluation.
+
+\subsection{Detection}
+
+For each stereocentre $s$ with canonical neighbour tuple $(\mathbf{a},\mathbf{b},\mathbf{c},\mathbf{d})$
+we compute $V$ on the reference and on the predicted pose by Eq.~\eqref{eq:chiralvolume}.
+Centres whose reference $V$ is zero are skipped as indeterminate. The remaining centres
+define the target sign map
+\begin{equation}
+  \sigma_s \;=\; \operatorname{sign} V_s(\mathbf{X}^{\mathrm{ref}}), \qquad
+  \mathcal{W} \;=\; \{\, s \;:\; \operatorname{sign} V_s(\mathbf{X}_0) \neq \sigma_s \,\}.
+\end{equation}
+Double-bond (E/Z) stereochemistry is handled by the analogous invariant
+\begin{equation}
+  f(\mathbf{v},\mathbf{u},\mathbf{w}) \;=\; (\mathbf{v} \times \mathbf{u}) \cdot (\mathbf{v} \times \mathbf{w})
+  \;=\; (\mathbf{v}\cdot\mathbf{v})(\mathbf{u}\cdot\mathbf{w}) - (\mathbf{v}\cdot\mathbf{w})(\mathbf{u}\cdot\mathbf{v}),
+  \label{eq:ez}
+\end{equation}
+where $\mathbf{v}$ is the double-bond axis and $\mathbf{u}, \mathbf{w}$ are the
+substituent offsets on either end. The second form, obtained from Lagrange's identity,
+gives a closed-form gradient without differentiating cross products.
+
+\subsection{Seeding by subtree reflection}
+
+For each wrong centre we do not ask an optimiser to discover the inversion; we perform it.
+Removing one substituent bond from the centre partitions the molecule, and reflecting the
+smaller resulting subtree through the plane defined by the remaining three substituents
+inverts $V_s$ exactly while leaving every other centre untouched. Candidate substituents
+are ranked by subtree size, and up to three alternatives are tried
+(\texttt{max\_starts} $=3$), the best retained by final objective value. Centres whose
+every substituent lies in a ring admit no such partition; these are recorded as
+ring-constrained and left to the gradient stage.
+
+Inverted double bonds are seeded by a \ang{180} rigid rotation of one side about the bond
+axis.
+
+\subsection{Objective}
+
+The seeded pose is relaxed under
+\begin{align}
+  E(\mathbf{X}) \;=\;&\; w_{\mathrm{disp}} \lVert \mathbf{X} - \mathbf{X}_0 \rVert_F^2
+  \;+\; w_{\mathrm{stiff}} \!\!\sum_{(i,j) \in \mathcal{B}} \!\! \big(r_{ij} - r_{ij}^{0}\big)^2
+  \;+\; w_{\mathrm{far}} \!\!\sum_{(i,j) \in \mathcal{F}} \!\! \big[\ell_{ij} - r_{ij}\big]_+^2 \nonumber\\[0.2em]
+  &+\; w_{\mathrm{prot}} \!\!\sum_{i,p : r_{ip} < \rho} \!\! \big(\rho - r_{ip}\big)^2
+  \;+\; w_{\chi} \sum_{s} \big[\gamma - \sigma_s V_s\big]_+^2
+  \;+\; w_{\mathrm{ez}} \sum_{b} \big[\mu - \tau_b f_b\big]_+^2 \nonumber\\[0.2em]
+  &+\; w_{\mathrm{plan}} \sum_{b} V_b^2
+  \;+\; w_{\mathrm{arom}} \!\!\sum_{q \in \mathcal{A}} \!\! V_q^2 ,
+  \label{eq:objective}
+\end{align}
+where $[\,\cdot\,]_+$ denotes the positive part. The terms are, in order: displacement from
+the input pose, which keeps the repair local; bond-length stiffness over the bond set
+$\mathcal{B}$; a far-pair restraint over $\mathcal{F}$ preserving overall shape; a receptor
+clash penalty over protein atoms within $\rho = \SI{3.0}{\angstrom}$; a hinge penalty
+driving each stereocentre past a margin $\gamma$ in the correct direction; the analogous
+E/Z hinge with margin $\mu = 2.5$; double-bond planarity; and aromatic ring planarity over
+the set $\mathcal{A}$ of consecutive atom quadruples around each aromatic ring.
+
+The last term is the subject of Section \ref{sec:regression}; it is absent from the first
+version of the operator and was added after a regression was found.
+
+All gradients are analytic. For the determinant terms, writing
+$\mathbf{u} = \mathbf{a}-\mathbf{d}$, $\mathbf{v} = \mathbf{b}-\mathbf{d}$,
+$\mathbf{w} = \mathbf{c}-\mathbf{d}$,
+\begin{equation}
+  \frac{\partial V}{\partial \mathbf{a}} = \mathbf{v} \times \mathbf{w}, \quad
+  \frac{\partial V}{\partial \mathbf{b}} = \mathbf{w} \times \mathbf{u}, \quad
+  \frac{\partial V}{\partial \mathbf{c}} = \mathbf{u} \times \mathbf{v}, \quad
+  \frac{\partial V}{\partial \mathbf{d}} = -\!\left(\frac{\partial V}{\partial \mathbf{a}} + \frac{\partial V}{\partial \mathbf{b}} + \frac{\partial V}{\partial \mathbf{c}}\right).
+\end{equation}
+Every gradient was verified against central finite differences; the worst relative error
+observed was \num{2.0e-8} for the aromatic term and \num{2.2e-8} for the E/Z term.
+
+Minimisation uses L-BFGS-B in two passes --- a high-weight pass that enforces the sign
+constraints and a lower-weight pass that relieves the strain this introduces --- with the
+weights of Table \ref{tab:weights}.
+
+\begin{table}[t]
+\centering
+\caption{Operator weights. Set once on Uni-Mol self-docking and frozen for every
+subsequent method, benchmark and docking regime. $w_{\mathrm{arom}}$ was introduced in
+v2.1 and set equal to $w_{\mathrm{plan}}$ by analogy, declared untunable in advance of
+implementation, and never changed.}
+\label{tab:weights}
+\small
+\begin{tabular}{llll}
+\toprule
+Symbol & Role & v2 & v2.1 \\
+\midrule
+$w_{\mathrm{disp}}$ & displacement from input pose & 1.0 & 1.0 \\
+$w_{\mathrm{stiff}}$ & bond-length stiffness & 60 & 60 \\
+$w_{\mathrm{far}}$ & far-pair shape restraint & 40 & 40 \\
+$w_{\mathrm{prot}}$ & receptor clash penalty & 60 & 60 \\
+$w_{\chi}$ (high / low) & chiral sign hinge & 400 / 120 & 400 / 120 \\
+$w_{\mathrm{ez}}$ (high / low) & E/Z sign hinge & 400 / 120 & 400 / 120 \\
+$w_{\mathrm{plan}}$ & double-bond planarity & 80 & 80 \\
+$w_{\mathrm{arom}}$ & aromatic ring planarity & --- & 80 \\
+$\mu$ & E/Z margin & 2.5 & 2.5 \\
+$\rho$ & clash cutoff & \SI{3.0}{\angstrom} & \SI{3.0}{\angstrom} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{algorithm}[t]
+\caption{\textsc{PoseMend}}
+\label{alg:posemend}
+\begin{algorithmic}[1]
+\Require predicted pose $\mathbf{X}_0$, reference molecule $M$, receptor atoms $P$ (optional)
+\State $\sigma \gets$ target sign map from $M$; $\mathcal{W} \gets$ centres disagreeing in $\mathbf{X}_0$
+\State $\mathcal{E} \gets$ double bonds disagreeing in $\mathbf{X}_0$
+\If{$\mathcal{W} = \emptyset$ \textbf{and} $\mathcal{E} = \emptyset$}
+  \State \Return $\mathbf{X}_0$ \Comment{byte-identical copy; no optimisation is run}
+\EndIf
+\For{each alternative seeding $k = 1 \ldots K$}
+  \State $\mathbf{X}_k \gets \mathbf{X}_0$
+  \ForAll{$s \in \mathcal{W}$} $\mathbf{X}_k \gets \textsc{ReflectSubtree}(\mathbf{X}_k, s, k)$ \EndFor
+  \ForAll{$b \in \mathcal{E}$} $\mathbf{X}_k \gets \textsc{FlipDoubleBond}(\mathbf{X}_k, b)$ \EndFor
+  \State $\mathbf{X}_k \gets \arg\min E(\cdot)$ at high hinge weights, then at low
+\EndFor
+\State $\mathbf{X} \gets \mathbf{X}_k$ minimising $E$
+\State \Return $\mathbf{X}$ \textbf{if} it round-trips through the file format, \textbf{else} $\mathbf{X}_0$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Write-back verification}
+
+Line 11 of Algorithm \ref{alg:posemend} is not a formality. An early version validated the
+repaired molecule in memory and wrote it to disk with aromatic bond perception, producing
+fifty files out of 718 that no downstream reader could parse. The failure surfaced only
+because a subsequent scoring run reported an implausible sample size. The operator now
+writes the pose, reads the written file back, and falls back to the original pose if the
+round trip fails --- a case recorded in the logs and never silently shipped.
+
+\subsection{Cost}
+
+Repair is dominated by the L-BFGS passes and runs in approximately \SI{0.1}{\second} per
+pose on a single CPU core. Repairing an entire 718-target benchmark set takes under three
+minutes. There is no GPU requirement and no model to load.
+
+\section{Evaluation design}
+\label{sec:design}
+
+A post-hoc operator that improves a benchmark number invites one objection above all
+others: that it was tuned against the data it is evaluated on. The design below exists to
+make that objection answerable with evidence rather than assurance.
+
+\subsection{Pre-registration}
+
+Each benchmark set was pre-registered in a dated, version-controlled note \emph{before any
+pose for that set existed}. Each pre-registration fixes the primary criterion, a harm
+criterion, a fidelity criterion, a kill criterion under which the mechanism would be
+declared not to hold, and a recorded prediction of the direction and approximate magnitude
+of the effect.
+
+The cross-docking pre-registration additionally fixed the evaluation subset in advance.
+TankBind cross-docking requires roughly three hours of uninterrupted computation in our
+environment, which could not be guaranteed; rather than report whatever happened to
+complete, we drew 300 of the 1312 targets with a fixed random seed, recorded the SHA-256
+of the sorted identifier list
+(\texttt{2fc34e21\dots b7b7511}) in the pre-registration, and verified the checksum again
+at scoring time. The selection therefore demonstrably predates the results.
+
+\subsection{Reproduction gates}
+
+No repair figure was believed until the \emph{unrepaired} run reproduced published results
+for that method and set. Table \ref{tab:gates} reports the four gates. All four passed.
+
+\begin{table}[t]
+\centering
+\caption{Reproduction gates. Published figures recomputed from PoseX's released per-method
+result files rather than transcribed from tables. The Astex gate was run retrospectively
+(Section \ref{sec:limitations}).}
+\label{tab:gates}
+\small
+\begin{tabular}{llS[table-format=2.2]S[table-format=2.2]S[table-format=+1.2]}
+\toprule
+Set & Method & {Published (\%)} & {Ours (\%)} & {$\Delta$ (pp)} \\
+\midrule
+\multirow{3}{*}{Self-docking} & \multirow{3}{*}{Uni-Mol}
+  & 73.68 & 75.35 & +1.67 \\
+  & & 74.93 & 73.26 & -1.67 \\
+  & & 18.52 & 20.89 & +2.37 \\
+\midrule
+\multirow{4}{*}{Cross-docking} & \multirow{4}{*}{TankBind}
+  & 20.07 & 19.73 & -0.33 \\
+  & & 7.36  & 9.70  & +2.34 \\
+  & & 24.75 & 25.08 & +0.33 \\
+  & & 4.35  & 4.68  & +0.33 \\
+\midrule
+\multirow{4}{*}{Astex} & \multirow{4}{*}{TankBind}
+  & 56.47 & 54.12 & -2.35 \\
+  & & 8.24  & 8.24  & 0.00 \\
+  & & 30.59 & 31.76 & +1.17 \\
+  & & 5.88  & 8.24  & +2.36 \\
+\bottomrule
+\end{tabular}
+\\[0.4em]
+\footnotesize Rows within each block: RMSD $\leq \SI{2}{\angstrom}$; PB-valid; chirality
+failure; PoseX success. TankBind self-docking was gated per-target rather than in
+aggregate, at \SI{98.89}{\percent} agreement.
+\end{table}
+
+\subsection{Specificity controls}
+
+In every set we identified targets the operator should not touch --- those with no
+stereocentres and no stereogenic double bonds, and those whose stereochemistry was already
+correct --- and compared the output files against the inputs byte for byte. The expected
+result is zero modifications, and the observed result is zero modifications in every set
+(Table \ref{tab:controls}).
+
+This control is true by construction, and we do not present it as a discovery. Its purpose
+is to establish that the construction holds in the shipped implementation, and to
+distinguish a stereochemistry repair from a general pose-improvement heuristic that would
+be expected to perturb achiral molecules as well.
+
+\begin{table}[t]
+\centering
+\caption{Specificity controls. ``Achiral'' denotes targets with no stereocentres and no
+stereogenic double bonds; ``already correct'' denotes targets with stereocentres whose
+signs already matched the reference.}
+\label{tab:controls}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+Set & Achiral targets & Modified & Already correct & Modified \\
+\midrule
+Uni-Mol self-docking    & 356 & 0 & --- & 0 \\
+TankBind self-docking   & 331 & 0 & --- & 0 \\
+TankBind cross-docking  & 172 & 0 & 47  & 0 \\
+Astex (held out)        & 31  & 0 & 19  & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Statistics}
+
+All comparisons are paired on identical target sets and tested with the exact McNemar
+(binomial sign) test on discordant pairs. We report gains and losses separately throughout
+rather than net change, so that an improvement cannot conceal targets broken by the
+operator. Where a comparison involves two independent groups of methods
+(Section \ref{sec:crossmethod}) we use the one-sided Mann--Whitney $U$ test.
+
+\subsection{Held-out set}
+
+Astex was reserved from the outset and used once. This matters because the rest of the
+evaluation is not fully independent of the operator: v2's weights were set on Uni-Mol
+self-docking, and the aromatic term of v2.1 was added in response to a failure observed in
+cross-docking results. Even with the new weight fixed by analogy rather than tuned, the
+\emph{decision} to add the term was informed by test data. Astex influenced neither, and is
+the only out-of-sample evidence this study can offer.
+
+\section{Results}
+\label{sec:results}
+
+\subsection{Headline}
+
+Table \ref{tab:main} reports all four sets. Chirality failure falls to at or near zero
+everywhere; PoseX success rises everywhere; RMSD is essentially unchanged everywhere.
+
+\begin{table}[t]
+\centering
+\caption{Main results. Operator frozen across all rows. Chirality failure is the fraction
+of poses failing the PoseBusters tetrahedral chirality check. $p$-values are exact McNemar
+on PoseX success.}
+\label{tab:main}
+\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{llrS[table-format=2.2]S[table-format=2.2]S[table-format=2.2]S[table-format=2.2]rrl}
+\toprule
+\multirow{2}{*}{Set} & \multirow{2}{*}{Method} & \multirow{2}{*}{$n$}
+& \multicolumn{2}{c}{Chirality failure (\%)} & \multicolumn{2}{c}{PoseX success (\%)}
+& \multirow{2}{*}{$+$} & \multirow{2}{*}{$-$} & \multirow{2}{*}{$p$} \\
+\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+ & & & {raw} & {repaired} & {raw} & {repaired} & & & \\
+\midrule
+Self-dock  & Uni-Mol  & 718 & 20.89 & 0.70 & 60.31 & 71.17 & 78 & 1 & \num{2.7e-22} \\
+Self-dock  & TankBind & 718 & 37.05 & 0.28 & 3.76  & 8.77  & 9  & 0 & \num{3.9e-3} \\
+Cross-dock & TankBind & 299 & 25.08 & 1.00 & 4.68  & 9.36  & 13 & 1 & \num{1.8e-3} \\
+\textbf{Astex} & TankBind & 85 & \bfseries 31.76 & \bfseries 0.00 & \bfseries 8.24 & \bfseries 23.53 & \bfseries 13 & \bfseries 0 & \bfseries \num{2.4e-4} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The held-out result}
+
+On Astex, chirality failure reaches exactly zero: all 27 failing targets are corrected and
+none is broken ($p = \num{1.5e-8}$). PoseX success rises from \SI{8.24}{\percent} to
+\SI{23.53}{\percent}, and PB validity from \SI{8.24}{\percent} to \SI{30.59}{\percent}
+($+19$ targets, $0$ lost, $p = \num{3.8e-6}$).
+
+No target was harmed on any denominator: $0$ of $7$ previously-passing successes, $0$ of
+$7$ previously PB-valid, $0$ of $46$ previously within \SI{2}{\angstrom}. All four
+pre-registered predictions for this set were correct, in contrast to the v2.1
+pre-registration where two of five missed.
+
+\subsection{RMSD is unchanged, and this is the point}
+
+Table \ref{tab:rmsd} reports placement accuracy. Across four sets the largest change is
+$0.56$ percentage points, in either direction. The operator is not improving docking; it is
+removing a validity failure that was costing otherwise-acceptable poses.
+
+\begin{table}[t]
+\centering
+\caption{Placement accuracy before and after repair. The operator leaves RMSD essentially
+untouched by design: the displacement term in Eq.~\eqref{eq:objective} penalises movement
+away from the predicted pose.}
+\label{tab:rmsd}
+\small
+\begin{tabular}{llS[table-format=2.2]S[table-format=2.2]S[table-format=+1.2]}
+\toprule
+Set & Method & {RMSD $\leq$ \SI{2}{\angstrom} raw (\%)} & {repaired (\%)} & {$\Delta$ (pp)} \\
+\midrule
+Self-dock  & Uni-Mol  & 75.35 & 74.93 & -0.42 \\
+Self-dock  & TankBind & 16.85 & 17.83 & +0.98 \\
+Cross-dock & TankBind & 19.73 & 20.07 & +0.34 \\
+Astex      & TankBind & 54.12 & 54.12 & 0.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Transfer to cross-docking}
+
+Cross-docking is the harder and more realistic regime: the receptor was crystallised with a
+different ligand, so the pocket is not pre-shaped around the molecule being placed. All
+results prior to this test were self-docking.
+
+With the operator frozen at its self-docking settings, chirality failure on the
+pre-registered 300-target subset falls from \SI{25.08}{\percent} to \SI{1.00}{\percent}
+(72 targets corrected, 0 broken, $p = \num{4.2e-22}$), PB validity rises from
+\SI{11.71}{\percent} to \SI{27.42}{\percent}, and PoseX success from \SI{4.68}{\percent} to
+\SI{9.36}{\percent}. The mechanism transfers without retuning.
+
+\subsection{Ablation: what the clash term contributes}
+
+On TankBind self-docking, disabling the receptor clash term ($w_{\mathrm{prot}} = 0$)
+reduces the number of targets gained from 27 to 5, while leaving chirality correction
+identical (266 centres corrected in both arms). The clash term therefore carries 23 of 27
+gained targets without participating in the stereochemical correction itself: reflecting a
+subtree inside a protein pocket frequently drives atoms into the receptor, and the gained
+poses fail a different PoseBusters check unless the clash penalty relieves it. Median pose
+shift rises from \SI{0.424}{\angstrom} to \SI{1.349}{\angstrom} when the term is removed.
+
+On Uni-Mol the same ablation changes nothing ($+2 / -3$ targets, $p = 1$). Uni-Mol poses
+sit further from the receptor surface, so the term rarely activates. The contribution of
+each term is thus method-dependent, and we report $w_{\mathrm{prot}}$ as a user-facing
+setting with this trade-off documented rather than as a universal default.
+
+\subsection{Comparison against a re-embedding baseline}
+\label{sec:baseline}
+
+The obvious alternative to repairing a pose is to discard it and rebuild. We implemented
+that baseline: generate twenty conformers of the correct molecule with ETKDGv3, align each
+to the predicted pose, and keep the one that aligns most closely. Such a conformer has
+correct stereochemistry by construction, since it is embedded from the molecular graph.
+
+\begin{table}[t]
+\centering
+\caption{Repair versus rebuilding, Uni-Mol self-docking, $n = 718$. The re-embedding
+baseline fixes stereochemistry as completely as \textsc{PoseMend} does, and recovers less
+than half the success. Correcting chirality is easy; correcting it \emph{without
+discarding the prediction} is the contribution.}
+\label{tab:baseline}
+\small
+\begin{tabular}{lS[table-format=2.2]S[table-format=2.2]S[table-format=2.2]S[table-format=2.2]}
+\toprule
+ & {Chirality failure (\%)} & {RMSD $\leq$ \SI{2}{\angstrom} (\%)} & {PB-valid (\%)} & {PoseX success (\%)} \\
+\midrule
+Raw prediction            & 20.89 & 75.35 & 73.26 & 60.31 \\
+ETKDGv3 re-embedding      & 0.70  & 73.82 & 79.94 & 64.62 \\
+\textsc{PoseMend}         & 0.70  & 74.93 & 92.20 & 71.17 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table \ref{tab:baseline} reports the comparison. Both approaches drive chirality failure to
+\SI{0.70}{\percent} --- the baseline is not a weak control on the metric being targeted.
+They differ in what they cost. Re-embedding degrades placement
+(\SI{75.35}{\percent} $\rightarrow$ \SI{73.82}{\percent} within \SI{2}{\angstrom}) because
+a freshly embedded conformer carries none of the predictor's information about the pocket,
+and recovers only \SI{79.94}{\percent} PB validity against \textsc{PoseMend}'s
+\SI{92.20}{\percent}: a conformer aligned onto a pocket it was not built for frequently
+clashes with the receptor.
+
+Head to head, \textsc{PoseMend} gains 49 targets and loses 2 against the baseline
+($p = \num{1.2e-12}$). Against the raw prediction the baseline gains 32 and loses 1
+($p = \num{7.9e-9}$), \textsc{PoseMend} 79 and loses 1 ($p = \num{1.3e-22}$).
+
+We regard this as the most important control in the paper. It isolates the actual claim:
+not that stereochemistry can be fixed --- a conformer generator fixes it trivially --- but
+that it can be fixed while keeping the pose the predictor worked to produce.
+
+\section{A regression in our own operator}
+\label{sec:regression}
+
+\subsection{How it surfaced}
+
+On cross-docking, one previously-passing target (\texttt{7ZWG\_QY2}) lost its success after
+repair. Its stereochemistry had been corrected; what failed was
+\texttt{aromatic\_ring\_flatness}. An E/Z repair had rotated a subtree and the subsequent
+relaxation had bent two fused aromatic rings out of plane, driving their out-of-plane
+extent from $0.170$ and $0.031$ to $0.645$ and $0.586$.
+
+The rotation itself is rigid and cannot distort a ring. The damage came from the gradient
+stage: v2's planarity term constrained only the four atoms around the repaired double bond,
+so the clash and sign terms could lower the objective by paying in the planarity of an
+adjacent ring system, and nothing in the objective charged them for it.
+
+\subsection{It was not one target}
+
+Auditing \texttt{aromatic\_ring\_flatness} across every set showed a systematic regression
+scaling with how far the operator had to move atoms (Table \ref{tab:regression}).
+
+\begin{table}[t]
+\centering
+\caption{Aromatic ring planarity regression in operator v2, and its elimination in v2.1.
+``Broke'' counts targets whose rings passed in the raw prediction and failed after repair.}
+\label{tab:regression}
+\small
+\begin{tabular}{lS[table-format=1.3]rrrr}
+\toprule
+Set & {Median shift (\si{\angstrom})} & \multicolumn{2}{c}{v2 broke} & \multicolumn{2}{c}{v2.1 broke} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+ & & {$n$} & {\%} & {$n$} & {\%} \\
+\midrule
+Uni-Mol self-docking   & 0.399 & 5  & 0.7 & 1 & 0.1 \\
+Astex                  & 0.648 & 4  & 4.7 & 0 & 0.0 \\
+TankBind cross-docking & 0.646 & 17 & 5.7 & 0 & 0.0 \\
+TankBind self-docking  & 1.352 & 58 & 8.1 & 0 & 0.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On TankBind self-docking, v2's ring-flatness rate was \SI{76.88}{\percent} against
+\SI{84.82}{\percent} for the raw input it was repairing. The operator was returning poses
+\emph{worse} than it received on that property while improving the property it targeted.
+
+\subsection{Why the headline number could not show this}
+
+The joint success criterion of Eq.~\eqref{eq:success} is a conjunction. A target already
+failing some other check does not change category when ring flatness also flips, so the
+regression was absorbed almost entirely by targets that were failing anyway. It became
+visible only because, on exactly one target out of $1820$ evaluated, it was the check that
+decided the conjunction.
+
+We take this to be a general hazard for post-hoc repair, and state it as such: \emph{an
+operator that improves one validity property can degrade another, and an aggregate success
+rate is structurally incapable of exposing it.} Per-check reporting is not a courtesy to
+the reader; it is the only instrument that detects this class of error.
+
+\subsection{The fix, and its pre-registration}
+
+The aromatic term of Eq.~\eqref{eq:objective} adds, for each consecutive atom quadruple
+around each aromatic ring, a penalty $w_{\mathrm{arom}} V_q^2$ using the same determinant
+and the same analytic gradient already employed elsewhere --- no new mathematics is
+introduced, and $V_q = 0$ exactly when the four atoms are coplanar.
+
+Because the defect was found by inspecting test data, we pre-registered the fix before
+implementing it: the weight was fixed at $w_{\mathrm{arom}} = w_{\mathrm{plan}} = 80$ by
+analogy and declared untunable; five predictions were recorded; and a kill criterion was
+set under which v2.1 would be abandoned. Correctness was checked before use --- gradient
+agreement to \num{2.0e-8}, zero energy on a planar ring, and bit-identical reproduction of
+every v2 result with $w_{\mathrm{arom}} = 0$, so that all previously reported figures
+remain regenerable from the same source file.
+
+Of the five predictions, three were correct and two were not. The stereochemistry was
+unchanged on every set, to the target ($+0/-0$ on both chirality and E/Z across all four
+sets), and the change was confined to molecules containing aromatic rings, as predicted.
+We predicted that the one target which exposed the defect would return to success: its
+rings recovered, but its RMSD moved from \SI{1.679}{\angstrom} to \SI{2.144}{\angstrom} and
+it still fails --- holding the rings flat displaced the strain into placement. We also
+predicted a gain of ``about one target per set'' and underestimated the defect's
+prevalence by roughly an order of magnitude.
+
+\subsection{Effect of the fix}
+
+\begin{table}[t]
+\centering
+\caption{v2 $\rightarrow$ v2.1 on each set. Stereochemistry is unchanged everywhere; the
+gains are in ring planarity and the validity checks that depend on it.}
+\label{tab:v21}
+\small
+\begin{tabular}{lS[table-format=2.2]S[table-format=2.2]S[table-format=2.2]S[table-format=2.2]S[table-format=2.2]S[table-format=2.2]}
+\toprule
+\multirow{2}{*}{Set} & \multicolumn{3}{c}{Ring flatness (\%)} & \multicolumn{3}{c}{PoseX success (\%)} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+ & {raw} & {v2} & {v2.1} & {raw} & {v2} & {v2.1} \\
+\midrule
+Uni-Mol self-docking   & 100.00 & 99.30 & 99.86 & 60.31 & 71.17 & 71.17 \\
+TankBind self-docking  & 84.82  & 76.88 & 89.42 & 3.76  & 7.52  & 8.77 \\
+TankBind cross-docking & 87.29  & 81.94 & 89.97 & 4.68  & 8.70  & 9.36 \\
+Astex                  & 85.88  & 81.18 & 88.24 & 8.24  & 23.53 & 23.53 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+v2.1 breaks zero targets' rings on three of four sets and one on the fourth, and repairs
+rings the predictors themselves got wrong (33 on TankBind self-docking, 8 on
+cross-docking). On TankBind self-docking it gains 34 PB-valid targets ($p = \num{2.1e-9}$)
+and 9 successes ($p = \num{3.9e-3}$) over v2. It is never worse than v2 on any reported
+metric on any set.
+
+We nonetheless report v2 as the pre-registered operator for every figure fixed before the
+fix existed, and present v2.1 alongside rather than substituted into those tables.
+
+\section{Which methods break chirality}
+\label{sec:crossmethod}
+
+\subsection{Data and classification}
+
+PoseX releases the complete scored result file for every method it evaluates. We recomputed
+chirality failure directly from those files for all twenty-four released result sets, on
+both the self-docking and cross-docking benchmarks, rather than transcribing published
+summary tables. Each method was then classified by its output parameterisation as described
+in its own publication: Cartesian if it emits atom coordinates (directly, by denoising, or
+by embedding a predicted distance matrix), torsion/rigid-body if it emits a placement plus
+torsion angles applied to a conformer built from the molecular graph.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.95\textwidth, height=11.5cm,
+  xbar, xmin=0, xmax=42,
+  bar width=2.2pt,
+  xlabel={Chirality failure, self-docking set (\%)},
+  symbolic y coords={SurfDock,MOE,Interformer,GNINA,EquiBind,DynamicBind,DiffDock-Pocket,DiffDock-L,DiffDock,AutoDock Vina,Glide IFD,Discovery Studio,Glide,Boltz-1x,NeuralPLexer,RoseTTAFold-AA,Chai-1,AlphaFold3,Protenix,Uni-Mol,Boltz-1,DeepDock,FABind,TankBind},
+  ytick=data,
+  y dir=reverse,
+  nodes near coords,
+  nodes near coords style={font=\scriptsize,/pgf/number format/fixed,/pgf/number format/precision=2,/pgf/number format/fixed zerofill},
+  every node near coord/.append style={anchor=west},
+  tick label style={font=\scriptsize},
+  label style={font=\small},
+  enlarge y limits=0.02,
+  axis x line*=bottom, axis y line*=left,
+  xmajorgrids, grid style={gray!20},
+]
+\addplot[fill=cartred!80,draw=cartred] coordinates {
+  (37.60,TankBind) (34.68,FABind) (22.21,Boltz-1) (18.52,Uni-Mol) (17.40,Protenix)
+  (15.62,AlphaFold3) (14.21,Chai-1) (9.13,RoseTTAFold-AA) (7.31,NeuralPLexer) (1.68,Boltz-1x)};
+\addplot[fill=softgrey,draw=softgrey!60!black] coordinates {
+  (0.29,Glide) (0.29,Discovery Studio) (0.14,Glide IFD) (0.001,AutoDock Vina)
+  (0.001,DiffDock) (0.001,DiffDock-L) (0.001,DiffDock-Pocket) (0.001,DynamicBind)
+  (0.001,EquiBind) (0.001,GNINA) (0.001,Interformer) (0.001,MOE) (0.001,SurfDock)};
+\addplot[fill=accentblue,draw=accentblue] coordinates {(22.98,DeepDock)};
+\end{axis}
+\end{tikzpicture}
+\caption{Chirality failure by output parameterisation, recomputed from PoseX's released
+per-method result files ($n = 678$--$718$ per method). Red: methods that emit atom
+coordinates. Grey: methods that emit torsions and a rigid-body placement. Blue:
+DeepDock, the single counterexample (Section \ref{sec:deepdock}). Excluding DeepDock the
+two classes are completely separated, the highest torsion/rigid method
+(\SI{0.29}{\percent}) falling below the lowest Cartesian method (\SI{1.68}{\percent}).}
+\label{fig:methods}
+\end{figure}
+
+\subsection{Result}
+
+Figure \ref{fig:methods} shows the self-docking result. All ten Cartesian-output methods
+fail on \SIrange{1.68}{37.60}{\percent} of poses. Thirteen of the fourteen torsion/rigid
+methods fail on \SIrange{0.00}{0.29}{\percent}, ten of them at exactly zero.
+
+Table \ref{tab:crossmethod} reports the statistics on both benchmarks. We give the
+$p$-value with DeepDock counted in the torsion/rigid group --- which is where its source
+places it, and which works against the hypothesis --- as the headline figure.
+
+\begin{table}[t]
+\centering
+\caption{Separation between parameterisation classes on both benchmarks. Headline
+$p$-values count the counterexample against the hypothesis. One-sided Mann--Whitney $U$.}
+\label{tab:crossmethod}
+\small
+\begin{tabular}{lcc}
+\toprule
+ & Self-docking & Cross-docking \\
+ & ($n = 678$--$718$) & ($n = 1310$--$1312$) \\
+\midrule
+Torsion/rigid, excl. counterexample (max) & \SI{0.29}{\percent} & \SI{0.86}{\percent} \\
+\quad of which exactly \SI{0}{\percent} & 10 of 13 & 11 of 13 \\
+Cartesian (range) & \SIrange{1.68}{37.60}{\percent} & \SIrange{2.29}{28.51}{\percent} \\
+Separation gap & $+1.39$ pp & $+1.43$ pp \\
+\midrule
+Mann--Whitney $p$ (counterexample counted against) & \num{9.3e-5} & \num{7.6e-5} \\
+Mann--Whitney $p$ (counterexample excluded) & \num{1.5e-5} & \num{1.1e-5} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Per-method rates agree closely across the two benchmarks (Spearman $\rho = 0.941$,
+$p = \num{7.6e-12}$, $n = 24$), so stereochemical failure is a property of the method and
+not of the docking task --- despite cross-docking being substantially harder by every
+accuracy measure.
+
+\subsection{The exception the account predicts}
+
+The lowest Cartesian method is Boltz-1x at \SI{1.68}{\percent}, separated from the next
+Cartesian method (\SI{7.31}{\percent}) by a wide margin. Boltz-1x is the one method in the
+set documented to apply an explicit chirality and steric correction on top of a Cartesian
+output \cite{boltz1x}. Its position is therefore not an embarrassment to the account but a
+prediction of it.
+
+It is also, in effect, an existence proof for this paper's premise. Boltz-1x demonstrates
+that bolting a stereochemical correction onto a coordinate-output method moves it from the
+Cartesian regime toward the torsional one. It achieves this inside the model, at training
+time, for one method. \textsc{PoseMend} achieves it outside the model, after prediction,
+for any method.
+
+\section{The counterexample}
+\label{sec:deepdock}
+
+DeepDock fails the chirality check on \SI{22.98}{\percent} of self-docking and
+\SI{23.02}{\percent} of cross-docking poses. We classify it as torsion/rigid-body, which
+makes it a counterexample to the account of Section \ref{sec:theory}, and we report it as
+one.
+
+\subsection{Its parameterisation, verified from source}
+
+We determined DeepDock's output parameterisation from its implementation rather than from
+its paper. Its pose search optimises a vector of three rotation angles, three translations,
+and one angle per rotatable bond. Torsions are applied with RDKit's
+\texttt{SetDihedralRad}; placement with a transformation matrix built from the three
+angles. The rotatable-bond set is matched by a SMARTS pattern that excludes ring bonds.
+We evaluated the determinant of its rotation matrix over 2000 random angle triples and
+obtained $+1.000000$ in every case; no reflection is reachable.
+
+By Proposition \ref{prop:invariance}, this optimiser cannot invert a stereocentre.
+
+\subsection{Three explanations ruled out}
+
+\paragraph{Geometric distortion.} A pose distorted enough to make stereocentres
+unassignable would fail the check without any inversion. Recomputed from DeepDock's result
+file, its bond lengths pass at \SI{99.72}{\percent} and bond angles at
+\SI{100}{\percent} --- exactly what a rigid-plus-torsional method should produce. Its poses
+are badly placed (\SI{16.16}{\percent} within \SI{2}{\angstrom}) but not distorted.
+
+\paragraph{A mis-built input conformer.} Remark 1 notes that a torsional method inherits
+the stereochemistry of its input. DeepDock places the benchmark-supplied starting
+conformer. So do GNINA and Interformer, both of which fail on \SI{0.00}{\percent}. The
+shared input is therefore not the source.
+
+\paragraph{A rebuilding extraction step.} Some of PoseX's extractors transplant predicted
+coordinates onto a reference molecule, which can scramble stereochemistry if atom ordering
+differs. DeepDock's extractor performs a plain file copy.
+
+\subsection{Status}
+
+An optimiser that provably cannot invert a stereocentre, operating on an input two other
+methods handle perfectly, producing undistorted geometry, extracted by copying bytes ---
+and failing on roughly a quarter of poses on both benchmarks, to within $0.04$ percentage
+points. We have no explanation.
+
+The stability of the figure is itself informative: a rate that reproduces across different
+receptors and a fourfold difference in sample size is a systematic property of the method,
+not noise or a handful of pathological targets. We consider this a tractable open problem
+and the most informative single loose end in this work. Resolving it requires DeepDock's
+output poses, which the public release does not include.
+
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{A design implication}
+
+The practical reading of Section \ref{sec:theory} is that stereochemical correctness is
+cheaper to obtain by construction than by learning. A method that places a graph-built
+conformer by rigid-body and torsional degrees of freedom gets exact stereochemistry for
+free, permanently, with no training signal spent on it. A method that predicts coordinates
+must learn to respect a constraint that its representation does not encode --- and, on the
+evidence of Figure \ref{fig:methods}, does not fully learn it even at the frontier of
+accuracy.
+
+This is not an argument that coordinate-output methods are inferior. They occupy the top of
+the accuracy table, and the trend in the field is toward them. It is an argument that they
+inherit a specific, characterised, and --- as this work shows --- removable defect.
+
+\subsection{Where repair helps and where it cannot}
+
+The account predicts \textsc{PoseMend}'s applicability precisely. Methods at
+\SI{0}{\percent} have nothing to repair, and the operator is inert on them by construction;
+the specificity controls of Table \ref{tab:controls} are the empirical statement of this.
+The Cartesian class carries \SIrange{1.68}{37.60}{\percent} broken stereochemistry, and
+that class includes the methods with the highest success rates. The defect is concentrated
+exactly where the field's attention is.
+
+\subsection{On reporting aggregate validity}
+
+Section \ref{sec:regression} documents a regression in our own operator that an aggregate
+success rate could not have revealed. We draw a methodological conclusion from it that
+extends beyond this work: benchmarks that reduce a battery of validity checks to a single
+conjunction should report the per-check rates as well, and methods that modify poses should
+be evaluated on every check rather than the one they target. The conjunction hides
+regressions in exactly the targets that are already failing, which is where a new method's
+errors are most likely to land.
+
+\section{Limitations}
+\label{sec:limitations}
+
+\paragraph{A pre-registered fidelity criterion failed.} We required a median heavy-atom
+displacement of \SI{0.5}{\angstrom} or less. TankBind poses move
+\SIrange{0.65}{1.35}{\angstrom}. The pre-registrations predicted this failure in advance
+and attributed it to the receptor clash term, which must move atoms further when the input
+pose overlaps the protein; the ablation of Section \ref{sec:results} confirms the
+attribution. The criterion is nonetheless recorded as failed.
+
+\paragraph{A pre-registered harm criterion failed.} On cross-docking, one of fourteen
+previously-passing targets broke: \SI{7.14}{\percent} against a \SI{2}{\percent} criterion.
+Separately, the criterion had no resolution at that baseline --- with fourteen passing
+targets the smallest expressible non-zero harm is \SI{7.14}{\percent}, so only zero losses
+could have satisfied it. That is a defect in how we wrote the criterion, discovered after
+the fact, and it does not convert the failure into a pass. On the two denominators with
+adequate resolution the harm is small: 1 of 35 previously PB-valid, 0 of 59 previously
+within \SI{2}{\angstrom}.
+
+\paragraph{Two methods, not twenty-four.} \textsc{PoseMend} is demonstrated on Uni-Mol and
+TankBind. The parameterisation account predicts which other methods should benefit, but
+that prediction is untested for them.
+
+\paragraph{Uni-Mol cross-docking is incomplete.} It requires GPU hardware outside our
+environment and has not finished at the time of writing.
+
+\paragraph{The cross-method classification is post-hoc.} Methods were classified after
+their failure rates were known. The criterion is mechanical and the architectures are
+public, but an independent blind classification --- the method list and the rule, without
+the rates --- remains the honest check and has not been performed.
+
+\paragraph{One counterexample is unexplained.} Section \ref{sec:deepdock}.
+
+\paragraph{The Astex gate was run retrospectively.} The published per-method Astex figures
+were located after the Astex repair result was produced. The gate passed, matching PB
+validity to $0.00$ percentage points, but it was not run beforehand as the other three
+were, and we label it accordingly.
+
+\paragraph{A benchmark is not a drug.} Every figure here measures agreement with a crystal
+structure under one scoring protocol. We make no claim about downstream screening
+performance, binding affinity prediction, or compound selection.
+
+\section{Conclusion}
+
+Stereochemical failure in protein--ligand docking is neither random nor a general symptom
+of inaccuracy. It is determined by what a method emits: coordinate-output methods can
+reach the mirror image of the molecule they were given, and torsional methods cannot. The
+separation this predicts is visible across every method in a public benchmark, on two
+independent splits, with a single unexplained exception that we report rather than remove.
+
+Because the defect is a discrete sign error rather than diffuse inaccuracy, it can be
+repaired after prediction by an operator with no learned parameters. \textsc{PoseMend}
+reduces chirality failure to at or near zero on four benchmark sets covering two methods
+and both docking regimes, raises PoseX success on all four, leaves placement accuracy
+untouched, and returns achiral molecules byte-identical. On a held-out, pre-registered
+benchmark it eliminates the failure entirely and nearly triples the success rate without
+harming a single target.
+
+We also report, in full, a regression in our own operator that an aggregate success rate
+concealed, and a counterexample to our own account that we cannot explain. Both are in the
+paper for the same reason: a repair method evaluated only on the metric it targets is
+indistinguishable from one that quietly damages everything else.
+
+\section*{Data and code availability}
+
+All operator source, pre-registrations, dated development notes including every
+unsuccessful approach, per-target repair logs, scored result files and the patches required
+to reproduce the benchmark runs are maintained in the project repository. The
+cross-docking evaluation subset is identified by the SHA-256 of its sorted target list,
+recorded in the pre-registration before the run and re-verified at scoring time.
+
+\section*{Author contributions}
+
+Both authors contributed to the design of the study, the implementation of the operator,
+the analysis and the manuscript.
+
+\begin{thebibliography}{9}
+\small
+
+\bibitem{posex2026}
+Jiang, Y.\ \emph{et al.}
+\newblock PoseX: AI Defeats Physics-based Methods on Protein--Ligand Cross-Docking.
+\newblock \emph{International Conference on Learning Representations (ICLR)}, 2026.
+
+\bibitem{posebusters2024}
+Buttenschoen, M., Morris, G.\ M., and Deane, C.\ M.
+\newblock PoseBusters: AI-based docking methods fail to generate physically valid poses or
+generalise to novel sequences.
+\newblock \emph{Chemical Science} \textbf{15}, 3130--3139, 2024.
+
+\bibitem{astex}
+Hartshorn, M.\ J.\ \emph{et al.}
+\newblock Diverse, high-quality test set for the validation of protein--ligand docking
+performance.
+\newblock \emph{Journal of Medicinal Chemistry} \textbf{50}(4), 726--741, 2007.
+
+\bibitem{unimol}
+Zhou, G.\ \emph{et al.}
+\newblock Uni-Mol: A Universal 3D Molecular Representation Learning Framework.
+\newblock \emph{International Conference on Learning Representations (ICLR)}, 2023.
+
+\bibitem{tankbind}
+Lu, W.\ \emph{et al.}
+\newblock TankBind: Trigonometry-Aware Neural Networks for Drug--Protein Binding Structure
+Prediction.
+\newblock \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2022.
+
+\bibitem{diffdock}
+Corso, G.\ \emph{et al.}
+\newblock DiffDock: Diffusion Steps, Twists, and Turns for Molecular Docking.
+\newblock \emph{International Conference on Learning Representations (ICLR)}, 2023.
+
+\bibitem{deepdock}
+M\'endez-Lucio, O.\ \emph{et al.}
+\newblock A geometric deep learning approach to predict binding conformations of bioactive
+molecules.
+\newblock \emph{Nature Machine Intelligence} \textbf{3}, 1033--1039, 2021.
+
+\bibitem{boltz1x}
+Wohlwend, J.\ \emph{et al.}
+\newblock Boltz-1: Democratizing Biomolecular Interaction Modeling.
+\newblock Preprint, 2024. Boltz-1x extends it with inference-time steering for physical
+validity.
+
+\bibitem{af3}
+Abramson, J.\ \emph{et al.}
+\newblock Accurate structure prediction of biomolecular interactions with AlphaFold~3.
+\newblock \emph{Nature} \textbf{630}, 493--500, 2024.
+
+\bibitem{rdkit}
+Landrum, G.
+\newblock RDKit: Open-source cheminformatics.
+\newblock \url{https://www.rdkit.org}
+
+\end{thebibliography}
+
+\appendix
+\newpage
+
+\section{Per-method chirality failure, both benchmarks}
+\label{app:permethod}
+
+Table \ref{tab:appendix-methods} lists every released result set. Figures are recomputed
+from PoseX's own scored output files, not transcribed from published tables.
+
+\begin{table}[h]
+\centering
+\caption{Chirality failure by method and benchmark, with parameterisation class.
+C~=~Cartesian output; T~=~torsion/rigid-body output; $\dagger$~=~counterexample discussed
+in Section \ref{sec:deepdock}.}
+\label{tab:appendix-methods}
+\small
+\begin{tabular}{llS[table-format=2.2]S[table-format=2.2]}
+\toprule
+Method & Class & {Self-docking (\%)} & {Cross-docking (\%)} \\
+\midrule
+TankBind            & C & 37.60 & 28.51 \\
+FABind              & C & 34.68 & 25.00 \\
+DeepDock            & T$^\dagger$ & 22.98 & 23.02 \\
+Boltz-1             & C & 22.21 & 15.78 \\
+Uni-Mol             & C & 18.52 & 18.37 \\
+Protenix            & C & 17.40 & 16.39 \\
+AlphaFold3          & C & 15.62 & 12.58 \\
+Chai-1              & C & 14.21 & 11.81 \\
+RoseTTAFold-AA      & C & 9.13  & 14.04 \\
+NeuralPLexer        & C & 7.31  & 5.95 \\
+Boltz-1x            & C & 1.68  & 2.29 \\
+Glide               & T & 0.29  & 0.00 \\
+Discovery Studio    & T & 0.29  & 0.86 \\
+Glide IFD           & T & 0.14  & 0.00 \\
+AutoDock Vina       & T & 0.00  & 0.00 \\
+DiffDock            & T & 0.00  & 0.00 \\
+DiffDock-L          & T & 0.00  & 0.00 \\
+DiffDock-Pocket     & T & 0.00  & 0.00 \\
+DynamicBind         & T & 0.00  & 0.00 \\
+EquiBind            & T & 0.00  & 0.00 \\
+GNINA               & T & 0.00  & 0.00 \\
+Interformer         & T & 0.00  & 0.00 \\
+MOE                 & T & 0.00  & 0.15 \\
+SurfDock            & T & 0.00  & 0.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Pre-registered criteria}
+\label{app:prereg}
+
+Each set's pre-registration fixed the following before any pose existed.
+
+\begin{description}[leftmargin=1.4em,style=nextline]
+  \item[Primary] Chirality failure on chiral targets falls to \SI{5}{\percent} or below
+  after repair.
+  \item[Harm] At most \SI{2}{\percent} of previously-passing targets broken.
+  \item[Fidelity] Median heavy-atom displacement at most \SI{0.5}{\angstrom}; recorded in
+  advance as expected to fail for TankBind.
+  \item[Secondary] Change in PoseX success, reported whatever it is.
+  \item[Kill criterion] Chirality failure above \SI{20}{\percent} after repair means the
+  mechanism does not hold, to be reported as a negative result.
+\end{description}
+
+Outcomes: the primary criterion passed on all four sets; the kill criterion was never
+triggered; fidelity failed for TankBind as predicted; harm failed on cross-docking and
+passed elsewhere. All are reported in Section \ref{sec:limitations}.
+
+\section{Approaches that did not work}
+\label{app:negative}
+
+We record unsuccessful directions in the same detail as successful ones, both because they
+constrain the design space and because omitting them would misrepresent how the operator
+was arrived at.
+
+\paragraph{Topology restoration.} Before targeting stereochemistry we attempted to repair
+poses whose bond network or molecular formula disagreed with the reference. The intervention
+was implemented, validated in memory, and produced \emph{exactly zero} improvement in PoseX
+success. Two causes were found in sequence. The repaired molecule was verified by computing
+its formula on the in-memory object while the file was written with a setting that undid
+the repair --- the artefact scored was not the artefact validated. After correcting the
+writer to verify by reading the file back, the intervention still gained little: on
+Uni-Mol self-docking it reached \SI{61.70}{\percent} success against \SI{60.31}{\percent}
+raw, while leaving chirality failure at \SI{20.89}{\percent}, unchanged. Topology errors
+are rarer and less decisive than stereochemical ones, and the effort was redirected.
+
+\paragraph{An E/Z term without a planarity constraint.} The first double-bond
+implementation enforced only the sign of $f$ in Eq.~\eqref{eq:ez} with a small margin.
+It produced no measurable gain. Inspection showed the optimiser settling at torsions near
+\ang{90} --- technically satisfying the sign constraint, geometrically ambiguous, and
+assigned no configuration at all by the InChI-based arbiter. The repaired bonds landed at
+\ang{99}, \ang{81}, \ang{102}, \ang{102} and \ang{99}. Raising the margin to $2.5$ and
+adding the planarity term of Eq.~\eqref{eq:objective} fixed it. We note this because the
+failure mode is invisible to any check that asks only whether a constraint is satisfied.
+
+\paragraph{An explicit-solvent relaxation baseline.} We intended to compare against an
+OpenMM relaxation baseline with a small-molecule force field. The required toolchain was
+unavailable in our environment and we dropped the comparison explicitly rather than
+substituting a weaker approximation and describing it as the same thing.
+
+\paragraph{An InChI-based validity proxy.} To avoid running the full validity battery
+during development we built a faster proxy from InChI round-tripping. It reported
+\SI{13.85}{\percent} chirality failure where the reference battery reported
+\SI{20.89}{\percent}. The discrepancy was traced to the proxy silently discarding 133 poses
+it could not parse. On the poses both could read, the two agreed to within $0.02$
+percentage points. The proxy was retained for development and never used for a reported
+figure.
+
+\section{Reproducibility notes}
+\label{app:repro}
+
+\paragraph{Scoring.} All poses were scored through PoseX's unmodified pipeline ---
+extraction, structural alignment, then PoseBusters --- with relaxation disabled. Reported
+figures are recomputed from the output files rather than read from the pipeline's printed
+summary, which disagrees with its own output on the group-aggregated splits.
+
+\paragraph{Benchmark patches.} Two modifications to the benchmark code were necessary and
+are distributed as patch files against a clean checkout rather than as a modified fork.
+The first raises a worker-count limit. The second makes the alignment stage resilient to a
+cross-docking target whose pocket selection is empty: the resulting exception aborted the
+run and silently discarded 54 of 300 targets. The defect was identified by observing that
+the missing targets formed a contiguous block of processing positions rather than a
+scattered set. The patch was verified inert on unaffected targets --- 245 of 245 aligned
+poses bit-identical, maximum coordinate difference \SI{0.000000}{\angstrom}.
+
+\paragraph{Environment.} TankBind requires Python 3.8 with \texttt{torchdrug} 0.1.2 and
+\texttt{rdkit-pypi} 2022.9.5 specifically. A bond-feature dimension mismatch that initially
+appeared to be a \texttt{torchdrug} version problem was traced instead to RDKit: its
+\texttt{BondStereo} enumeration grew from six to eight members when atropisomer support was
+added, silently changing the input width expected by a trained model. We record this
+because it is a general hazard when reproducing older cheminformatics models.
+
+\paragraph{Determinism.} The cross-docking subset comprises 300 targets drawn with a fixed
+seed, enumerated in the repository, and identified by the SHA-256 digest of its sorted
+identifier list, recorded before the run and re-verified at scoring time.
+
+\end{document}
