@@ -179,3 +179,50 @@ flagged as the single highest-value check, and the check falsified it within the
 That is the pre-registration discipline working on an analysis rather than an experiment:
 the weak point was named in advance, so the refutation was cheap and unambiguous instead
 of being something a reviewer found later.
+
+---
+
+## Replication on cross-docking (n = 1310-1312 per method)
+
+Recomputed the same way from PoseX's released cross-docking CSVs. Four times the
+self-docking sample, on the harder task.
+
+| | self-dock | cross-dock |
+|---|---|---|
+| torsion/rigid excl. DeepDock, max | 0.29% | 0.86% |
+| of which at exactly 0.00% | 10 of 13 | 11 of 13 |
+| Cartesian range | 1.68 - 37.60% | 2.29 - 28.51% |
+| gap excl. DeepDock | +1.39 pp | +1.43 pp |
+| Mann-Whitney, **DeepDock counted as torsion/rigid** | p = 9.3e-05 | **p = 7.6e-05** |
+| Mann-Whitney excluding DeepDock | p = 1.5e-05 | p = 1.1e-05 |
+
+The headline p-values above count DeepDock in the torsion/rigid group, which is where the
+source says it belongs and which works against the claim. The association replicates at
+that standard.
+
+Per-method rates agree closely across the two benchmarks: **Spearman rho = 0.941,
+p = 7.6e-12 over 24 methods**. Chirality failure is a property of the method, not of the
+docking task.
+
+### The exception is extraordinarily stable
+
+| | self-dock | cross-dock |
+|---|---|---|
+| DeepDock | 22.98% | 23.02% |
+
+Different benchmarks, different receptors, 718 vs 1312 targets, and the rate differs by
+0.04 pp. Whatever produces DeepDock's failures is a precise systematic property of the
+method, not noise or a handful of pathological targets. That makes it a tractable open
+question rather than a loose end, and it is the obvious next thing to chase.
+
+### Status of the claim after replication
+
+> Output parameterisation is strongly associated with chirality failure, replicated on
+> two independent benchmarks (p = 9.3e-05 and 7.6e-05, all 23 methods, DeepDock counted
+> against the claim). Every Cartesian-output method fails on 1.68-37.60% of poses.
+> Twelve of thirteen torsion/rigid methods fail on 0.00-0.86%. DeepDock is a single
+> exception whose mechanism is unexplained and whose rate is identical across both
+> benchmarks to within 0.04 pp.
+
+Astex has only two methods released (TankBind, Uni-Mol), too few to test the grouping, so
+it is not used here.
