@@ -114,3 +114,68 @@ where the tool can help:
 
 That turns "we improved two methods" into "here is which methods have this defect, why
 they have it, and a method-agnostic way to remove it."
+
+---
+
+## Amendment, same day: DeepDock resolved. It is a counterexample. "Complete separation" is retracted.
+
+DeepDock's parameterisation was determined from its source (`deepdock/DockingFunction.py`,
+cloned from the authors' repository), not inferred:
+
+* `dock_compound` optimises a vector of **3 rotation angles + 3 translations + one angle
+  per rotatable bond**. Bounds are built as
+  `[pi]*3 + target.pos.max(0) + [pi]*len(rotable_bonds)`.
+* Torsions are applied with `rdMolTransforms.SetDihedralRad`; placement with
+  `TransformConformer(GetTransformationMatrix(values[:6]))`.
+* `GetTransformationMatrix` is a standard ZYX Euler matrix. Checked numerically over 2000
+  random inputs: **determinant = +1.000000 in every case**. No reflection is reachable.
+* Rotatable bonds come from SMARTS `[!$(*#*)&!D1]-&!@[!$(*#*)&!D1]`, which excludes ring
+  bonds.
+
+**DeepDock is therefore torsion/rigid-body, and it reports 22.98% chirality failure.**
+That is a direct counterexample to the claim as written, and the complete separation
+reported above does not hold. Classified correctly, the groups overlap by 21.30 pp and
+the Mann-Whitney p weakens to 9.3e-05.
+
+### What was ruled out
+
+* **Geometric distortion.** Recomputed from DeepDock's CSV: bond lengths pass 99.72%,
+  bond angles 100% -- exactly what a rigid+torsion method should give. Poses are badly
+  placed (16.16% RMSD <= 2 A, 59.33% clash-free) but not distorted, so these are not
+  perception failures on mangled geometry. The hypothesis was wrong.
+* **A bad input conformer.** DeepDock places `<ID>_ligand_start_conf.sdf`. So do GNINA and
+  Interformer, both at **0.00%**. The shared input is therefore not the source.
+* **A rebuilding extractor.** PoseX's `extract_deepfold_output` is a plain `shutil.copy`
+  of the SDF. No atom reordering, no template transplant.
+
+### Where that leaves it
+
+DeepDock's optimisation is mathematically incapable of inverting a stereocentre, its
+geometry is intact, its input is the same file two 0.00% methods consume, and its
+extraction copies bytes. Yet 23% of its poses fail the chirality check. **The mechanism is
+unexplained**, and until it is explained the claim must be stated in its weaker form:
+
+> Output parameterisation is **strongly associated** with chirality failure
+> (p = 9.3e-05, all 23 methods). Every Cartesian method fails on 1.68-37.60% of poses.
+> Twelve of thirteen torsion/rigid methods fail on 0.00-0.29%. **DeepDock is a single
+> unexplained exception** at 22.98%.
+
+That is still a real and publishable finding, and the honest version of it. The mechanism
+argument -- rotations and torsions cannot change the sign of a chiral volume -- remains
+mathematically valid; what is now open is why one implementation that obeys it
+nonetheless produces the failures.
+
+### The useful next step
+
+Resolving DeepDock requires its actual output poses, which the released archive does not
+include (only scored CSVs). Either run DeepDock on a handful of targets, or inspect the
+per-target rows of its CSV against its inputs. Until then the exception stands on the
+record, stated, not smoothed over.
+
+### A note on how this came out
+
+The complete-separation version of this result was written up earlier today with DeepDock
+flagged as the single highest-value check, and the check falsified it within the hour.
+That is the pre-registration discipline working on an analysis rather than an experiment:
+the weak point was named in advance, so the refutation was cheap and unambiguous instead
+of being something a reviewer found later.
