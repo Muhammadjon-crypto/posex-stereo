@@ -88,6 +88,13 @@ use, PoseX success rises from \SI{8.24}{\percent} to \SI{23.53}{\percent}
 ($+13$ targets, $0$ lost, $p = \num{2.4e-4}$) and chirality failure reaches exactly zero.
 Achiral ligands are returned byte-identical in every set.
 
+We further show that the field's standard post-processing step does not address this
+defect and can create it: across the ten Cartesian methods, force-field relaxation changes
+chirality failure by $+0.11$ percentage points on average and improves no method by more
+than one point, while seven of fourteen torsion/rigid methods acquire stereochemical
+errors they did not previously have ($p = 0.0088$) --- relaxation being itself a Cartesian
+operation, it destroys the very invariance that made those methods safe.
+
 We report two negative results in full. An earlier version of our own operator silently
 degraded aromatic ring planarity on up to \SI{8.1}{\percent} of targets, a regression
 invisible in the aggregate success rate and detected only by per-check auditing; and the
@@ -1108,18 +1115,108 @@ shared input is therefore not the source.
 coordinates onto a reference molecule, which can scramble stereochemistry if atom ordering
 differs. DeepDock's extractor performs a plain file copy.
 
+\paragraph{An improper canonicalising transform.} DeepDock's conformer preparation ends
+with RDKit's \texttt{CanonicalizeConformer}, which aligns a molecule to its principal axes
+of inertia. Were that transform built from raw inertia-tensor eigenvectors without
+constraining the determinant, it would be a reflection and would invert every centre at
+once. We applied it to 199 chiral benchmark ligands: the recovered transform had
+determinant $+1.000000$ in every case and no molecule's chirality changed.
+
+\paragraph{The conformer pipeline itself.} We reimplemented DeepDock's geometric path
+verbatim --- \texttt{get\_torsions}, \texttt{SetDihedral},
+\texttt{GetTransformationMatrix}, \texttt{apply\_changes} and
+\texttt{get\_random\_conformation} --- and ran it on 252 chiral benchmark ligands with the
+authors' random seed. Chirality was inverted in \emph{zero} cases. We also verified that
+\texttt{copy.copy} on an RDKit molecule performs a deep copy, eliminating a suspected
+shared-conformer aliasing bug.
+
 \subsection{Status}
 
-An optimiser that provably cannot invert a stereocentre, operating on an input two other
-methods handle perfectly, producing undistorted geometry, extracted by copying bytes ---
-and failing on roughly a quarter of poses on both benchmarks, to within $0.04$ percentage
-points. We have no explanation.
+Five hypotheses, each tested directly and each rejected: geometric distortion, a
+mis-built shared input conformer, a rebuilding extraction step, an improper canonicalising
+transform, and the conformer pipeline itself. An optimiser that provably cannot invert a
+stereocentre, operating on an input two other methods handle perfectly, producing
+undistorted geometry, extracted by copying bytes --- and failing on roughly a quarter of
+poses on both benchmarks, to within $0.04$ percentage points. We have no explanation.
+
+What the falsifications do establish is where the fault is \emph{not}: it is not in the
+search, not in the input, and not in the geometry. That localises the remaining
+possibilities to the boundary between DeepDock's output and the scoring pipeline, which is
+where we would direct anyone attempting to close this.
 
 The stability of the figure is itself informative: a rate that reproduces across different
 receptors and a fourfold difference in sample size is a systematic property of the method,
 not noise or a handful of pathological targets. We consider this a tractable open problem
 and the most informative single loose end in this work. Resolving it requires DeepDock's
 output poses, which the public release does not include.
+
+
+\section{Relaxation does not repair this, and can cause it}
+\label{sec:relaxation}
+
+Force-field relaxation is the established post-processing step for predicted poses, and
+PoseX evaluates every method with and without it. If relaxation already corrected
+stereochemistry, a dedicated operator would be unnecessary. We tested this directly by
+recomputing chirality failure from the relaxed result files for all twenty-four released
+result sets.
+
+\begin{table}[t]
+\centering
+\caption{Effect of force-field relaxation on chirality failure, self-docking set.
+Relaxation does not repair stereochemical errors in Cartesian-output methods, and
+introduces them into torsion/rigid-body methods that had none.}
+\label{tab:relax}
+\small
+\begin{tabular}{lS[table-format=2.2]S[table-format=2.2]S[table-format=+1.2]}
+\toprule
+ & {Unrelaxed (\%)} & {Relaxed (\%)} & {$\Delta$ (pp)} \\
+\midrule
+\multicolumn{4}{l}{\itshape Cartesian methods (mean, $n = 10$)} \\
+\quad all & 17.84 & 17.95 & +0.11 \\
+\midrule
+\multicolumn{4}{l}{\itshape Torsion/rigid methods where relaxation introduced errors} \\
+\quad EquiBind        & 0.00 & 2.51 & +2.51 \\
+\quad DynamicBind     & 0.00 & 0.84 & +0.84 \\
+\quad AutoDock Vina   & 0.00 & 0.28 & +0.28 \\
+\quad DiffDock        & 0.00 & 0.28 & +0.28 \\
+\quad DiffDock-L      & 0.00 & 0.14 & +0.14 \\
+\quad DiffDock-Pocket & 0.00 & 0.14 & +0.14 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Relaxation does not repair the defect.} Across the ten Cartesian methods the
+mean change is $+0.11$ percentage points. Not one improves by more than a single
+percentage point, three get worse, and a Wilcoxon signed-rank test finds no reduction
+($p = 0.87$). This is expected: a local minimiser starting from an inverted stereocentre
+would have to pass through a planar, high-energy configuration to reach the correct one,
+and no force field rewards it for doing so. The error is topological in character, and
+gradient descent does not cross topological barriers.
+
+For comparison, \textsc{PoseMend} takes the same two methods from \SI{20.89}{\percent} to
+\SI{0.70}{\percent} and from \SI{37.05}{\percent} to \SI{0.28}{\percent}.
+
+\paragraph{Relaxation creates the defect where it did not exist.} The more consequential
+finding is in the lower half of Table \ref{tab:relax}. Seven of the fourteen
+torsion/rigid-body methods have a \emph{higher} chirality failure rate after relaxation
+than before, and none has a lower one (one-sided Wilcoxon, $p = 0.0088$). EquiBind moves
+from exactly zero to \SI{2.51}{\percent}; DynamicBind, AutoDock Vina and three DiffDock
+variants likewise acquire errors they did not have.
+
+This follows directly from Proposition \ref{prop:invariance} and is, in hindsight, a
+prediction we should have made in advance. The guarantee of Corollary
+\ref{cor:unreachable} holds over a method's \emph{output parameterisation}. Relaxation
+operates on Cartesian coordinates: it moves every atom independently and is not
+constrained to determinant $+1$. Appending a Cartesian post-processing stage to a
+torsional method therefore destroys exactly the invariance that made the method safe,
+and the measured rates show it happening.
+
+The practical implication is specific. A pipeline that runs a torsional docking method and
+then relaxes its output has silently converted a method that could not produce the wrong
+enantiomer into one that can, in exchange for improvements in clash and energy checks. A
+stereochemistry-aware repair --- which re-imposes the sign constraint rather than ignoring
+it --- is the appropriate post-processing stage for such a pipeline, and \textsc{PoseMend}
+is one.
 
 \section{Discussion}
 \label{sec:discussion}
@@ -1167,14 +1264,41 @@ and attributed it to the receptor clash term, which must move atoms further when
 pose overlaps the protein; the ablation of Section \ref{sec:results} confirms the
 attribution. The criterion is nonetheless recorded as failed.
 
-\paragraph{A pre-registered harm criterion failed.} On cross-docking, one of fourteen
-previously-passing targets broke: \SI{7.14}{\percent} against a \SI{2}{\percent} criterion.
-Separately, the criterion had no resolution at that baseline --- with fourteen passing
-targets the smallest expressible non-zero harm is \SI{7.14}{\percent}, so only zero losses
-could have satisfied it. That is a defect in how we wrote the criterion, discovered after
-the fact, and it does not convert the failure into a pass. On the two denominators with
-adequate resolution the harm is small: 1 of 35 previously PB-valid, 0 of 59 previously
-within \SI{2}{\angstrom}.
+\paragraph{A pre-registered harm criterion failed, and was badly designed.} On
+cross-docking, one of fourteen previously-passing targets broke: \SI{7.14}{\percent}
+against a \SI{2}{\percent} criterion. The criterion is recorded as failed.
+
+It was also unsatisfiable. With fourteen previously-passing targets the smallest
+expressible non-zero harm is $1/14 = \SI{7.14}{\percent}$, so no outcome other than zero
+losses could have met a \SI{2}{\percent} threshold. We had written a criterion whose
+resolution we never checked against the baseline it would be evaluated on. On the two
+denominators with adequate resolution the harm is small --- 1 of 35 previously PB-valid,
+0 of 59 previously within \SI{2}{\angstrom} --- but that does not rescue the criterion as
+written.
+
+The correct remedy is not a looser threshold, which would be fitting the criterion to the
+result. It is a design-time check that makes this class of error impossible to commit. We
+therefore specify, for all subsequent work, a three-part harm criterion:
+
+\begin{enumerate}[leftmargin=1.6em,itemsep=0.25em]
+  \item \textbf{Absolute harm.} Targets broken must not exceed \SI{2}{\percent} of all
+  evaluated targets. This denominator is the full set, so its resolution is $1/n$ and is
+  adequate by construction.
+  \item \textbf{Conditional harm.} Among previously-passing targets, the upper limit of a
+  one-sided \SI{95}{\percent} Clopper--Pearson interval on the breakage proportion must
+  not exceed \SI{10}{\percent}. An interval bound rather than a point estimate is used
+  precisely because the base may be small.
+  \item \textbf{Evaluability, checked before the run.} The minimum detectable non-zero
+  harm, $1/n_{\mathrm{pass}}$, must be computed and recorded \emph{in the
+  pre-registration}. Where it exceeds the criterion's threshold, the criterion is declared
+  not evaluable at that baseline in advance, rather than being failed after the fact.
+\end{enumerate}
+
+Clause 3 is the substantive fix: it converts an error discoverable only after the data
+exist into one caught while the pre-registration is being written. We state the revised
+criterion here prospectively and do not reapply it to the cross-docking result, since
+re-scoring a completed experiment against a criterion written after seeing it is the
+practice this protocol exists to prevent.
 
 \paragraph{Two methods, not twenty-four.} \textsc{PoseMend} is demonstrated on Uni-Mol and
 TankBind. The parameterisation account predicts which other methods should benefit, but
@@ -1360,6 +1484,10 @@ Each set's pre-registration fixed the following before any pose existed.
 Outcomes: the primary criterion passed on all four sets; the kill criterion was never
 triggered; fidelity failed for TankBind as predicted; harm failed on cross-docking and
 passed elsewhere. All are reported in Section \ref{sec:limitations}.
+
+The harm criterion as written above is superseded for all subsequent work by the
+three-part criterion of Section \ref{sec:limitations}, which adds an explicit
+evaluability check performed while the pre-registration is drafted.
 
 \section{Approaches that did not work}
 \label{app:negative}
