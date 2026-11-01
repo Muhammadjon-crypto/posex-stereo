@@ -1307,10 +1307,29 @@ that prediction is untested for them.
 \paragraph{Uni-Mol cross-docking is incomplete.} It requires GPU hardware outside our
 environment and has not finished at the time of writing.
 
-\paragraph{The cross-method classification is post-hoc.} Methods were classified after
-their failure rates were known. The criterion is mechanical and the architectures are
-public, but an independent blind classification --- the method list and the rule, without
-the rates --- remains the honest check and has not been performed.
+\paragraph{The cross-method classification was post-hoc, and has since been checked
+blind.} Our own classification was made after the failure rates were known. We therefore
+had an independent classifier --- a chemist with computational chemistry experience, who
+had seen no result from this work and who is a relative of the first author --- classify
+all 24 methods from their architectures alone, against a protocol committed before the
+exercise. The classification agreed with ours on \textbf{24 of 24} methods
+(Cohen's $\kappa = 1.000$, no UNSURE responses), and every statistic in Section
+\ref{sec:crossmethod} is unchanged under the independent labels.
+
+Two qualifications attach to that. First, our instruction sheet stated explicitly that a
+method predicting an interatomic distance matrix and embedding it counts as Cartesian;
+TankBind and Uni-Mol are exactly those two methods, so for those rows the classifier
+applied our rule rather than reaching an independent judgement. They are also the first
+and fifth highest Cartesian rates. Excluding both, the association holds at
+$p = \num{2.5e-4}$ (self-docking) and $p = \num{2.0e-4}$ (cross-docking), so the finding
+does not depend on them. Second, the classifier returned no UNSURE responses and uniformly
+high confidence across all 24 methods; we report the classification as blind to the
+measurements, which is what the protocol controlled, and do not claim more than that.
+
+One result of the exercise is worth isolating: the classifier independently assigned
+DeepDock to the torsion/rigid-body class at high confidence, agreeing with the
+determination we reached only by reading its source code. The counterexample of Section
+\ref{sec:deepdock} is therefore not an artefact of our own labelling.
 
 \paragraph{One counterexample is unexplained.} Section \ref{sec:deepdock}.
 

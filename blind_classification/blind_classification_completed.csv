@@ -1,0 +1,25 @@
+n,method,reference,family_hint,YOUR_CLASSIFICATION__C_or_T_or_UNSURE,confidence__1to5,notes
+1,SurfDock,"Cao et al., Nat Methods 2024",diffusion,T,5.0,"Generates pose over translational, rotational, and torsional degrees of freedom via diffusion manifold."
+2,DiffDock,"Corso et al., ICLR 2023",diffusion,T,5.0,"Diffuses over rigid body translation, rotation, and torsional angles of a pre-generated conformer."
+3,DynamicBind,"Lu et al., Nat Commun 2024",diffusion,T,5.0,"Extends DiffDock to model joint pocket-ligand changes via torsional, translational, and rotational diffusion."
+4,Glide IFD,"Sherman et al., J Med Chem 2006",classical docking,T,5.0,Classical docking program optimizing rigid-body translation/rotation and ligand torsion angles.
+5,Discovery Studio,BIOVIA (commercial),classical docking,T,5.0,Classical docking suite using torsional search methods over pre-prepared structures.
+6,AlphaFold3,"Abramson et al., Nature 2024",co-folding,C,5.0,Co-folding method that directly outputs full 3D Cartesian coordinates for all atoms via a diffusion module.
+7,Chai-1,"Chai Discovery, 2024",co-folding,C,5.0,Co-folding foundation model that directly outputs 3D Cartesian coordinates of all molecular components.
+8,RoseTTAFold-All-Atom,"Krishna et al., Science 2024",co-folding,C,5.0,Co-folding framework that directly models and outputs full 3D Cartesian coordinates for proteins and ligands.
+9,MOE,Chemical Computing Group (commercial),classical docking,T,5.0,"Classical docking approach utilizing translational, rotational, and torsional angle search variables."
+10,EquiBind,"Stark et al., ICML 2022",direct prediction,T,4.0,"Predicts keypoints on a pre-generated conformer for rigid alignment, followed by torsional-only adjustment."
+11,GNINA,"McNutt et al., J Cheminform 2021",classical docking + CNN rescoring,T,5.0,"Uses AutoDock Vina search space parameters (translation, rotation, torsions) combined with CNN scoring."
+12,Interformer,"Lai et al., Nat Commun 2024",learned potential + search,T,4.0,Uses torsional Monte Carlo or similar geometric search optimization over fixed-conformer templates.
+13,Glide,"Friesner et al., J Med Chem 2004",classical docking,T,5.0,"Classical docking approach searching over ligand translational, rotational, and torsional degrees of freedom."
+14,TankBind,"Lu et al., NeurIPS 2022",distance-map prediction,C,5.0,"Distance-map prediction that reconstructs final coordinates via embedding/optimization, counting explicitly as C."
+15,DeepDock,"Mendez-Lucio et al., Nat Mach Intell 2021",learned potential + search,T,4.0,Learns atomic potentials to guide a torsional/rigid-body space search or optimization workflow.
+16,DiffDock-Pocket,"Plainer et al., 2023",diffusion,T,5.0,"Diffusion variant operating over the standard torsional, translational, and rotational manifold within pockets."
+17,DiffDock-L,"Corso et al., 2024",diffusion,T,5.0,"Large-scale variant of DiffDock, tracking the same translational, rotational, and torsional diffusion setup."
+18,NeuralPLexer,"Qiao et al., Nat Mach Intell 2024",co-folding,C,5.0,Co-folding neural network that directly generates Cartesian 3D coordinates for the complex assembly.
+19,Protenix,"ByteDance, 2025",co-folding,C,5.0,Open-source co-folding model mapping full 3D Cartesian positions directly across all molecules.
+20,AutoDock Vina,"Trott & Olson, J Comput Chem 2010",classical docking,T,5.0,Classical rigid-body and torsional angle optimization via iterated local search.
+21,FABind,"Pei et al., NeurIPS 2023",direct prediction,C,5.0,Regression model using iterative Cartesian coordinate refinement layers to directly predict coordinates.
+22,Boltz-1x,"Wohlwend et al., 2024 (validity-steered variant)",co-folding,C,5.0,"Co-folding model that outputs 3D Cartesian coordinates directly, utilizing a validity steering constraint."
+23,Boltz-1,"Wohlwend et al., 2024",co-folding,C,5.0,Co-folding architecture outputting the absolute 3D Cartesian coordinates of every atom.
+24,Uni-Mol,"Zhou et al., ICLR 2023",distance-map prediction,C,5.0,Distance-map prediction architecture reconstructing 3D coordinates from pairwise spatial arrays.
