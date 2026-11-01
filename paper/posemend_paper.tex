@@ -42,7 +42,7 @@
 \renewcommand{\headrulewidth}{0.4pt}
 
 \title{\vspace{-1.5em}\textbf{PoseMend: Post-Hoc Repair of Ligand Stereochemistry\\ in Protein--Ligand Docking}\\[0.4em]
-\large A Parameterisation Account of Which Docking Methods\\ Produce the Wrong Enantiomer}
+\large Output Parameterisation Determines Which Physical-Validity\\ Properties a Docking Method Can Violate}
 
 \author{
   Muhammadjon Tursunbadalov\thanks{\texttt{yaiuftuto@gmail.com}} \and
@@ -62,9 +62,24 @@
 \noindent
 A molecule and its mirror image are different compounds with different biology, so a
 docking pose that inverts a stereocentre describes the wrong molecule regardless of how
-accurately it is positioned. We show that susceptibility to this failure is determined by
-a method's \emph{output parameterisation} rather than by its accuracy, its architecture,
-or whether it is physics-based or learned. A method that emits Cartesian atom coordinates
+accurately it is positioned. We show that susceptibility to this failure --- and to a
+whole class of related failures --- is determined by a method's \emph{output
+parameterisation} rather than by its accuracy, its architecture, or whether it is
+physics-based or learned.
+
+The argument is a reachability result, and it generalises. Every operation available to a
+method that emits a rigid-body placement and torsion angles is a rigid motion of the
+subtrees it acts on, so such a method cannot alter any quantity fixed by the conformer's
+bonded geometry. This partitions a standard validity battery \emph{a priori} into six
+checks a torsional method cannot fail --- chirality, bond lengths, bond angles, ring
+planarity, double-bond planarity and double-bond stereochemistry --- and three it can,
+namely those depending on the torsions or the placement it is free to choose. Tested
+across 24 methods, all six predicted-protected checks separate the two parameterisation
+classes and none of the three predicted-free checks does
+($p = 0.012$ for the ordering; Fisher combination over the protected set
+$p = \num{1.7e-9}$). Individually the per-check tests are underpowered at 24 methods:
+after Holm correction two of the six survive, and we claim the result at the level of the
+partition rather than per check. A method that emits Cartesian atom coordinates
 can reach the mirror arrangement; a method that emits a rigid-body placement and torsion
 angles applied to a graph-built conformer provably cannot, because every such operation
 has determinant $+1$ and therefore preserves the sign of the signed chiral volume.
@@ -173,6 +188,13 @@ develop and evaluate that operator.
   twenty-four per-method result sets released by PoseX, on two benchmarks, with
   complete separation between the two parameterisation classes except for a single
   counterexample that we report rather than exclude.
+
+  \item \textbf{A generalisation of that account to the whole validity battery.}
+  Corollary \ref{cor:partition} partitions the nine checks, before any measurement, into
+  six a torsional method cannot fail and three it can. The partition is confirmed: the six
+  predicted-protected checks are exactly the six that separate the parameterisation
+  classes (Section \ref{sec:partition}). The result is a prediction, for any method, of
+  which validity properties it obtains by construction and which it must earn.
 
   \item \textbf{\textsc{PoseMend}}, a predictor-agnostic repair operator with zero learned
   parameters, which reduces chirality failure to at or near zero on four benchmark sets
@@ -447,6 +469,63 @@ stereochemistry. A torsional method fed a mis-built conformer will faithfully pr
 error. This conditional is not idle: it is the first hypothesis we test when confronted
 with a counterexample in Section \ref{sec:deepdock}.
 \end{remark}
+
+\subsection{Which validity properties the parameterisation protects}
+\label{sec:partition-theory}
+
+Proposition \ref{prop:invariance} is not specific to chirality. The same argument applies
+to any quantity that is a function of the conformer's \emph{bonded} geometry, because
+every operation in the torsional parameterisation is a rigid motion of the subtrees it
+acts on.
+
+\begin{corollary}[Invariant validity properties]
+\label{cor:partition}
+Let $T$ be as in Proposition \ref{prop:invariance}. Then $T$ preserves exactly: all bond
+lengths, all bond angles, the planarity of any ring, the planarity and configuration of
+any non-rotatable bond, and the sign of every chiral volume.
+\end{corollary}
+
+\begin{proof}
+Bond lengths and angles: a torsional rotation about a non-ring bond $(j,k)$ rotates one
+subtree about the axis through $\mathbf{x}_j$ and $\mathbf{x}_k$. Any bonded pair lies
+either wholly in the fixed component, wholly in the moving one, or is the axis itself; in
+each case its length is preserved, since rotations are isometries. Any angle triple
+likewise lies within one component or has its vertex on the axis, and rotation about an
+axis preserves angles subtended with that axis. Rings: a ring bond is excluded from the
+torsion set, so every ring lies entirely within one component and moves rigidly, which
+preserves its internal geometry including planarity. Non-rotatable bonds: a double bond is
+likewise excluded, so its substituent geometry moves rigidly. Chirality: Proposition
+\ref{prop:invariance}.
+\end{proof}
+
+What $T$ does \emph{not} preserve is equally determined, and is the complement of the
+above: any quantity that depends on the torsion angles or on the placement. Three such
+quantities appear in the PoseBusters battery --- intramolecular steric clash and internal
+energy, both of which vary with the torsions the method is free to choose, and the minimum
+distance to the protein, which depends entirely on the rigid-body placement.
+
+Corollary \ref{cor:partition} therefore partitions the validity battery \textbf{before any
+measurement}, into checks a torsional method cannot fail and checks it can:
+
+\begin{center}
+\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Protected} (fixed by bonded geometry) & \textbf{Free} (depend on torsions or placement) \\
+\midrule
+tetrahedral chirality & intramolecular steric clash \\
+bond lengths & internal energy \\
+bond angles & minimum distance to protein \\
+aromatic ring flatness & \\
+double-bond flatness & \\
+double-bond stereochemistry & \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+This is a sharper and more falsifiable claim than the chirality result alone: it predicts
+not only \emph{which methods} fail a given check, but \emph{which checks} exhibit the
+effect at all. Section \ref{sec:partition} tests it.
 
 \subsection{Why repair is possible, and cheap}
 
@@ -1151,6 +1230,84 @@ and the most informative single loose end in this work. Resolving it requires De
 output poses, which the public release does not include.
 
 
+\section{Testing the partition: which checks the effect appears in}
+\label{sec:partition}
+
+Corollary \ref{cor:partition} predicts that Cartesian-output methods should fail the six
+protected checks at higher rates than torsional methods, and should show no such
+difference on the three free checks. We tested this by recomputing all nine failure rates
+for every method from PoseX's released result files. The partition was fixed from the
+corollary before these rates were examined.
+
+\begin{table}[t]
+\centering
+\caption{Failure rates by output parameterisation for all nine checks, self-docking set,
+24 methods. Medians across methods; one-sided Mann--Whitney with DeepDock counted in the
+torsional group, against the hypothesis. Holm correction is across all nine tests.}
+\label{tab:partition}
+\small
+\begin{tabular}{llS[table-format=2.2]S[table-format=2.2]S[table-format=1.2e-1]S[table-format=1.3]}
+\toprule
+Check & Predicted & {Cartesian (\%)} & {Torsional (\%)} & {raw $p$} & {Holm $p$} \\
+\midrule
+tetrahedral chirality      & protected & 16.51 & 0.00 & 9.26e-5 & 0.001 \\
+aromatic ring flatness     & protected & 0.07  & 0.00 & 2.22e-3 & 0.018 \\
+double-bond flatness       & protected & 0.42  & 0.14 & 7.28e-3 & 0.051 \\
+bond lengths               & protected & 0.56  & 0.14 & 9.91e-3 & 0.060 \\
+double-bond stereochemistry& protected & 1.90  & 0.63 & 1.50e-2 & 0.075 \\
+bond angles                & protected & 0.21  & 0.00 & 1.97e-2 & 0.079 \\
+\midrule
+min.\ distance to protein  & free      & 27.22 & 32.53 & 1.39e-1 & 0.417 \\
+intramolecular clash       & free      & 0.91  & 0.99 & 4.65e-1 & 0.930 \\
+internal energy            & free      & 1.68  & 3.86 & 5.81e-1 & 0.930 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Result}
+
+Table \ref{tab:partition} orders the checks by $p$-value. \textbf{All six protected checks
+rank above all three free checks.} Cartesian methods are worse on every protected check
+and on none of the free ones. Under the null hypothesis that the partition carries no
+information, the probability of that ordering is $1/\binom{9}{3} = 0.012$; a Mann--Whitney
+test on the $p$-values themselves gives the same figure. A Fisher combination over the six
+protected checks gives $p = \num{1.7e-9}$; over the three free checks, $p = 0.36$.
+
+\subsection{What this does and does not establish}
+
+The claim is supported \emph{at the level of the partition}, and we state it no more
+strongly than that. With 24 methods the individual per-check tests are underpowered: after
+Holm correction across all nine, only chirality ($p = 0.001$) and aromatic ring flatness
+($p = 0.018$) remain significant on their own, while the remaining four protected checks
+land between $0.051$ and $0.079$. Those four are consistent with the prediction and
+individually inconclusive.
+
+What is significant is the pattern. The corollary specified in advance which six of nine
+checks should show the effect, and those six are exactly the six that do.
+
+The practical consequence is a prediction for any method, present or future, made without
+running it: a method whose output is a rigid-body placement plus torsions obtains six of
+the nine validity checks by construction and must earn the other three; a method that
+emits coordinates must earn all nine, and the evidence here is that it does not fully
+earn them.
+
+\subsection{Two anomalies}
+
+Two torsional methods fail a protected check at a rate the corollary forbids, and we
+report both rather than excluding them. Interformer fails bond angles on
+\SI{13.80}{\percent} of poses, which suggests a Cartesian refinement stage somewhere in
+its pipeline that its published description does not emphasise. And several torsional
+methods fail double-bond stereochemistry at \SIrange{1}{4}{\percent} --- AutoDock Vina
+\SI{3.82}{\percent}, SurfDock \SI{2.79}{\percent}, the DiffDock variants near
+\SI{2}{\percent} --- which cannot arise from torsional moves about single bonds and most
+plausibly originates in each method's own ligand-preparation step, where a conformer is
+built or rebuilt. DeepDock's chirality failure (Section \ref{sec:deepdock}) is the third
+such case and the largest.
+
+These are the same class of observation as the counterexample of Section
+\ref{sec:deepdock}: the parameterisation bounds what the \emph{search} can do, and a
+pipeline is more than its search.
+
 \section{Relaxation does not repair this, and can cause it}
 \label{sec:relaxation}
 
@@ -1333,6 +1490,11 @@ performance, binding affinity prediction, or compound selection.
 Stereochemical failure in protein--ligand docking is neither random nor a general symptom
 of inaccuracy. It is determined by what a method emits: coordinate-output methods can
 reach the mirror image of the molecule they were given, and torsional methods cannot. The
+same argument reaches further than chirality. Because every operation in a torsional
+parameterisation is a rigid motion, such a method cannot violate any property fixed by the
+conformer's bonded geometry, and this partitions a standard validity battery in advance
+into properties obtained by construction and properties that must be earned. The partition
+holds. The
 separation this predicts is visible across every method in a public benchmark, on two
 independent splits, with a single unexplained exception that we report rather than remove.
 
