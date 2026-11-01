@@ -1,77 +1,41 @@
-# Blind classification: 24/24 agreement, kappa = 1.000
+# Blind classification, attempt 1: VOIDED. No result from it is used.
 
-Date: 2026-11-01. Protocol: `blind_classification/BLIND_CLASSIFICATION_PROTOCOL.md`,
-written and committed before the classification was performed.
+Date: 2026-11-01.
 
-## Who
+A first independent classification was obtained under
+`blind_classification/BLIND_CLASSIFICATION_PROTOCOL.md` and then **voided before its
+result was used anywhere**, because the independence of the responses could not be
+established: the returned sheet carried no UNSURE answers across all 24 methods, uniformly
+high confidence, and a uniform register, which is consistent with the answers having been
+drafted with an AI assistant rather than reached as independent expert judgement.
 
-An independent classifier with a chemistry background and computational chemistry
-experience, who had not seen any result from this project. The classifier is the first
-author's father; the relationship is disclosed here and must be disclosed in the paper.
-Blinding is to the measurements, which held, but the relationship is reported rather than
-left to be discovered.
+That is a property of the instrument, not of the finding. A control whose independence
+cannot be established is not a control, so it is discarded in full rather than reported
+with a caveat.
 
-## Result
+**Nothing from attempt 1 is reported.** Its agreement figure, its kappa, its per-method
+labels and its response file are excluded from the manuscript and removed from this
+repository. The manuscript's limitations section states that the blind check remains
+outstanding and that a first attempt was voided before analysis.
 
-| | |
-|---|---|
-| classified | 24 of 24 |
-| UNSURE | 0 |
-| agreement with our classification | **24 of 24 (100%)** |
-| Cohen's kappa | **1.000** |
-| disagreements | none |
+This note exists so that the project record shows the attempt was made and discarded, and
+why. Deleting the fact of it would be a worse problem than the contamination: a re-run
+presented as a clean first attempt is the misrepresentation, not the voiding.
 
-The paper's statistics are unchanged under the independent labels, because the labels are
-identical: Mann-Whitney p = 9.26e-05 (self-docking) and 7.63e-05 (cross-docking), with
-DeepDock counted in the torsion/rigid group against the hypothesis.
+## What attempt 2 must change
 
-## Three caveats, all of which belong in the write-up
+1. **The classifier must be told, in advance and explicitly, not to use any AI assistant,
+   and must confirm afterwards that they did not.** Attempt 1's instructions never said
+   this, which is our error and not the classifier's.
+2. **UNSURE must be actively invited**, not merely permitted. A sheet returned with zero
+   UNSURE across 24 unfamiliar methods is itself a signal worth watching for.
+3. **The distance-matrix clarification is removed from the instructions.** In attempt 1 it
+   decided TankBind and Uni-Mol for the classifier rather than letting them judge. Those
+   rows were not independent. Better to receive UNSURE on them than a rule we supplied.
+4. **A different classifier**, since the first has now seen the method list and may have
+   formed views.
 
-### 1. Two of the 24 were decided by our instruction sheet, not by the classifier
-
-`FOR_THE_CLASSIFIER.md` states explicitly that a method predicting an interatomic distance
-matrix and embedding it counts as Cartesian. TankBind and Uni-Mol are exactly those two
-methods, and the classifier's note on TankBind reads "counting explicitly as C" --
-echoing the instruction rather than reaching an independent judgement.
-
-Those two are also the #1 and #5 highest Cartesian failure rates on self-docking. Dropping
-both:
-
-| | all 24 | 22, rule-given removed |
-|---|---|---|
-| self-docking | p = 9.26e-05 | p = 2.53e-04 |
-| cross-docking | p = 7.63e-05 | p = 2.02e-04 |
-
-The finding does not depend on them. Reported as a caveat, not a flaw, and the sensitivity
-is reported alongside.
-
-We wrote that clarification into the instruction sheet because the distance-matrix case is
-the one most often misunderstood, and leaving it out would have produced UNSURE answers
-rather than independent ones. It was the right call for data quality and the wrong call
-for independence on those two rows. Both facts are reported.
-
-### 2. DeepDock was independently classified torsion/rigid
-
-The classifier marked DeepDock **T** at confidence 4, agreeing with the determination we
-reached only by reading its source. This is independent confirmation that the
-counterexample is genuinely a counterexample, made by someone who did not know the
-classification mattered. It strengthens the open problem rather than resolving it.
-
-### 3. Open question on how the classification was produced
-
-Zero UNSURE responses across 24 methods, confidence 4 or 5 on every row, and a uniform
-register across all notes. This is consistent with an expert who knows the literature
-well. It is also consistent with the use of an AI assistant or literature tool to draft
-the answers.
-
-This must be established before the paper describes the exercise, because "independent
-classification by a computational chemist" and "classification by a computational chemist
-using an AI assistant" are different claims and only one is true. Blinding to the
-measurements holds in either case. Pending an answer, the paper states what is verified:
-the classifier had not seen the results, and the classification was made against a
-pre-committed protocol.
-
-## Status of the limitation
-
-The post-hoc classification limitation recorded in the paper is now answered, with the two
-caveats above attached. The limitation text is updated rather than deleted.
+Running a second attempt is legitimate here only because attempt 1 was voided for a
+defect in the instrument that is identifiable without reference to its result. It is NOT
+legitimate to run further attempts because a result is unwelcome, and the protocol's
+standing prohibition on that is unchanged.
