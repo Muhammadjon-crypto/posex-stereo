@@ -1,0 +1,25 @@
+method,class,selfdock_chirality_fail,crossdock_chirality_fail
+AlphaFold3,C,15.62,12.58
+AutoDock Vina,T,0.00,0.00
+Boltz-1,C,22.21,15.78
+Boltz-1x,C,1.68,2.29
+Chai-1,C,14.21,11.81
+DeepDock,T,22.98,23.02
+DiffDock,T,0.00,0.00
+DiffDock-L,T,0.00,0.00
+DiffDock-Pocket,T,0.00,0.00
+Discovery Studio,T,0.29,0.86
+DynamicBind,T,0.00,0.00
+EquiBind,T,0.00,0.00
+FABind,C,34.68,25.00
+GNINA,T,0.00,0.00
+Glide,T,0.29,0.00
+Glide IFD,T,0.14,0.00
+Interformer,T,0.00,0.00
+MOE,T,0.00,0.15
+NeuralPLexer,C,7.31,5.95
+Protenix,C,17.40,16.39
+RoseTTAFold-All-Atom,C,9.13,14.04
+SurfDock,T,0.00,0.00
+TankBind,C,37.60,28.51
+Uni-Mol,C,18.52,18.37
