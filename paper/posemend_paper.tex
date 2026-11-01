@@ -1307,29 +1307,15 @@ that prediction is untested for them.
 \paragraph{Uni-Mol cross-docking is incomplete.} It requires GPU hardware outside our
 environment and has not finished at the time of writing.
 
-\paragraph{The cross-method classification was post-hoc, and has since been checked
-blind.} Our own classification was made after the failure rates were known. We therefore
-had an independent classifier --- a chemist with computational chemistry experience, who
-had seen no result from this work and who is a relative of the first author --- classify
-all 24 methods from their architectures alone, against a protocol committed before the
-exercise. The classification agreed with ours on \textbf{24 of 24} methods
-(Cohen's $\kappa = 1.000$, no UNSURE responses), and every statistic in Section
-\ref{sec:crossmethod} is unchanged under the independent labels.
-
-Two qualifications attach to that. First, our instruction sheet stated explicitly that a
-method predicting an interatomic distance matrix and embedding it counts as Cartesian;
-TankBind and Uni-Mol are exactly those two methods, so for those rows the classifier
-applied our rule rather than reaching an independent judgement. They are also the first
-and fifth highest Cartesian rates. Excluding both, the association holds at
-$p = \num{2.5e-4}$ (self-docking) and $p = \num{2.0e-4}$ (cross-docking), so the finding
-does not depend on them. Second, the classifier returned no UNSURE responses and uniformly
-high confidence across all 24 methods; we report the classification as blind to the
-measurements, which is what the protocol controlled, and do not claim more than that.
-
-One result of the exercise is worth isolating: the classifier independently assigned
-DeepDock to the torsion/rigid-body class at high confidence, agreeing with the
-determination we reached only by reading its source code. The counterexample of Section
-\ref{sec:deepdock} is therefore not an artefact of our own labelling.
+\paragraph{The cross-method classification is post-hoc.} Methods were classified after
+their failure rates were known. The criterion is mechanical and the architectures are
+public, but an independent blind classification --- the method list and the rule, without
+the rates --- remains the honest check, and has not been performed. Two things limit the
+exposure in the meantime. The basis for every classification is set out in Appendix
+\ref{app:basis}, so the labelling can be audited against the primary sources rather than
+taken on trust; and the one label that materially affects the result was assigned against
+our own interest, since classifying DeepDock as torsion/rigid-body is what breaks the
+separation and weakens our headline $p$-value.
 
 \paragraph{One counterexample is unexplained.} Section \ref{sec:deepdock}.
 
@@ -1507,6 +1493,64 @@ passed elsewhere. All are reported in Section \ref{sec:limitations}.
 The harm criterion as written above is superseded for all subsequent work by the
 three-part criterion of Section \ref{sec:limitations}, which adds an explicit
 evaluability check performed while the pre-registration is drafted.
+
+\section{Basis for each classification}
+\label{app:basis}
+
+Table \ref{tab:basis} states what each method's output stage produces and therefore why it
+received its label. It is given so that the classification can be audited against the
+primary sources rather than taken on trust: the criterion is mechanical, so an incorrect
+label here is demonstrably incorrect, not merely arguable.
+
+Two entries are marked $\ast$. For MOE and Discovery Studio the output stage is described
+only in vendor documentation rather than in a methods paper, and we hold those two with
+less confidence than the rest. Excluding both, the association of Section
+\ref{sec:crossmethod} holds at $p = \num{2.2e-4}$ (self-docking) and $p = \num{1.4e-4}$
+(cross-docking), so neither carries the result.
+
+DeepDock's entry was established by reading its implementation rather than its paper, for
+the reasons given in Section \ref{sec:deepdock}.
+
+\begin{table}[h]
+\centering
+\caption{What each method emits, and the resulting class. C = Cartesian atom coordinates;
+T = rigid-body placement and/or torsion angles applied to a conformer built from the
+molecular graph. $\ast$ = output stage documented only in vendor materials.}
+\label{tab:basis}
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{llp{9.3cm}}
+\toprule
+Method & Class & Basis \\
+\midrule
+AlphaFold3 & C & Diffusion module denoises per-atom coordinates for all entities \\
+Boltz-1 & C & Co-folding; diffusion over atom coordinates \\
+Boltz-1x & C & As Boltz-1, with inference-time steering toward physical validity \\
+Chai-1 & C & Co-folding; emits atom coordinates for the complex \\
+Protenix & C & Open co-folding reproduction of the AlphaFold3 architecture \\
+NeuralPLexer & C & Generates heavy-atom coordinates for the complex \\
+RoseTTAFold-All-Atom & C & Unified track predicting coordinates for all atom types \\
+Uni-Mol & C & Predicts coordinates and interatomic distances, reconstructing geometry \\
+TankBind & C & Predicts a protein--ligand distance map, then embeds it into coordinates \\
+FABind & C & Directly regresses ligand coordinates with iterative refinement blocks \\
+\midrule
+AutoDock Vina & T & Monte Carlo with BFGS over translation, orientation and torsions \\
+GNINA & T & Vina-derived search, same degrees of freedom, CNN rescoring \\
+Glide & T & Hierarchical placement and refinement of pre-generated conformers \\
+Glide IFD & T & Glide ligand docking stages; added flexibility is on the receptor \\
+MOE$^\ast$ & T & Placement of generated conformers followed by force-field refinement \\
+Discovery Studio$^\ast$ & T & CDOCKER / LibDock: conformer generation then placement \\
+DiffDock & T & Diffusion over the product space of translation, rotation and torsions \\
+DiffDock-L & T & Same parameterisation, scaled training \\
+DiffDock-Pocket & T & Same parameterisation, pocket-conditioned \\
+DynamicBind & T & Diffusion over ligand translation, rotation and torsion angles \\
+SurfDock & T & Surface-informed diffusion on rigid-body and torsional degrees of freedom \\
+EquiBind & T & Predicts keypoints for a rigid alignment, plus torsion angles \\
+Interformer & T & Learned interaction potential optimised over conformer degrees of freedom \\
+DeepDock & T & Differential evolution over 3 rotations, 3 translations and one angle per rotatable bond (read from source) \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \section{Approaches that did not work}
 \label{app:negative}
