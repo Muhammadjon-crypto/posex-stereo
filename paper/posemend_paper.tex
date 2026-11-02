@@ -96,9 +96,11 @@ the defect after prediction. It inverts each offending stereocentre by reflectin
 smaller substituent subtree --- an exact operation on the chiral volume --- then relaxes
 the result under restraints that preserve bond geometry, pocket placement and the
 receptor clash profile. It has no learned parameters and requires no retraining or access
-to the predictor. Across four benchmark sets spanning two docking methods and both
-self- and cross-docking, chirality failure falls from \SIrange{20.9}{37.1}{\percent} to
-\SIrange{0.0}{1.0}{\percent}. On the Astex Diverse Set, held out and pre-registered before
+to the predictor. Across five method--benchmark combinations spanning two docking methods
+and both self- and cross-docking, chirality failure falls from
+\SIrange{18.6}{37.1}{\percent} to \SIrange{0.0}{1.0}{\percent}. On the largest,
+Uni-Mol cross-docking ($n = 1310$), PoseX success rises from \SI{54.50}{\percent} to
+\SI{64.50}{\percent} with 131 targets gained and none lost. On the Astex Diverse Set, held out and pre-registered before
 use, PoseX success rises from \SI{8.24}{\percent} to \SI{23.53}{\percent}
 ($+13$ targets, $0$ lost, $p = \num{2.4e-4}$) and chirality failure reaches exactly zero.
 Achiral ligands are returned byte-identical in every set.
@@ -197,7 +199,8 @@ develop and evaluate that operator.
   which validity properties it obtains by construction and which it must earn.
 
   \item \textbf{\textsc{PoseMend}}, a predictor-agnostic repair operator with zero learned
-  parameters, which reduces chirality failure to at or near zero on four benchmark sets
+  parameters, which reduces chirality failure to at or near zero on five
+  method--benchmark combinations
   without retuning between them, and which is provably inert on molecules with nothing to
   repair.
 
@@ -222,7 +225,7 @@ develop and evaluate that operator.
 
 Three disclaimers are load-bearing and we place them before the results rather than after.
 
-First, \textsc{PoseMend} does not improve docking accuracy. Across all four benchmark sets
+First, \textsc{PoseMend} does not improve docking accuracy. Across all five evaluations
 the fraction of poses within \SI{2}{\angstrom} moves by at most $0.4$ percentage points.
 The gain is obtained entirely through the validity gate. A reader who takes the headline
 numbers as evidence of better pose prediction has misread them.
@@ -739,6 +742,12 @@ Set & Method & {Published (\%)} & {Ours (\%)} & {$\Delta$ (pp)} \\
   & & 24.75 & 25.08 & +0.33 \\
   & & 4.35  & 4.68  & +0.33 \\
 \midrule
+\multirow{4}{*}{Cross-docking} & \multirow{4}{*}{Uni-Mol}
+  & 66.84 & 66.87 & +0.03 \\
+  & & 73.93 & 73.44 & -0.49 \\
+  & & 18.37 & 18.55 & +0.18 \\
+  & & 54.65 & 54.50 & -0.15 \\
+\midrule
 \multirow{4}{*}{Astex} & \multirow{4}{*}{TankBind}
   & 56.47 & 54.12 & -2.35 \\
   & & 8.24  & 8.24  & 0.00 \\
@@ -779,6 +788,7 @@ Set & Achiral targets & Modified & Already correct & Modified \\
 Uni-Mol self-docking    & 356 & 0 & --- & 0 \\
 TankBind self-docking   & 331 & 0 & --- & 0 \\
 TankBind cross-docking  & 172 & 0 & 47  & 0 \\
+Uni-Mol cross-docking   & 691 & 0 & --- & 0 \\
 Astex (held out)        & 31  & 0 & 19  & 0 \\
 \bottomrule
 \end{tabular}
@@ -828,6 +838,7 @@ on PoseX success.}
 Self-dock  & Uni-Mol  & 718 & 20.89 & 0.70 & 60.31 & 71.17 & 78 & 1 & \num{2.7e-22} \\
 Self-dock  & TankBind & 718 & 37.05 & 0.28 & 3.76  & 8.77  & 9  & 0 & \num{3.9e-3} \\
 Cross-dock & TankBind & 299 & 25.08 & 1.00 & 4.68  & 9.36  & 13 & 1 & \num{1.8e-3} \\
+Cross-dock & Uni-Mol  & 1310 & 18.55 & 0.99 & 54.50 & 64.50 & 131 & 0 & \num{7.4e-40} \\
 \textbf{Astex} & TankBind & 85 & \bfseries 31.76 & \bfseries 0.00 & \bfseries 8.24 & \bfseries 23.53 & \bfseries 13 & \bfseries 0 & \bfseries \num{2.4e-4} \\
 \bottomrule
 \end{tabular}
@@ -847,8 +858,10 @@ pre-registration where two of five missed.
 
 \subsection{RMSD is unchanged, and this is the point}
 
-Table \ref{tab:rmsd} reports placement accuracy. Across four sets the largest change is
-$0.56$ percentage points, in either direction. The operator is not improving docking; it is
+Table \ref{tab:rmsd} reports placement accuracy. Across all five evaluations the largest
+change is $0.98$ percentage points, in either direction. On Uni-Mol cross-docking, the
+largest set, the operator gains 3 targets on this criterion and loses 6 (net $-0.23$ pp,
+$p = 0.51$); that loss column is small but non-zero and we report it rather than the net. The operator is not improving docking; it is
 removing a validity failure that was costing otherwise-acceptable poses.
 
 \begin{table}[t]
@@ -863,6 +876,7 @@ away from the predicted pose.}
 Set & Method & {RMSD $\leq$ \SI{2}{\angstrom} raw (\%)} & {repaired (\%)} & {$\Delta$ (pp)} \\
 \midrule
 Self-dock  & Uni-Mol  & 75.35 & 74.93 & -0.42 \\
+Cross-dock & Uni-Mol  & 66.87 & 66.64 & -0.23 \\
 Self-dock  & TankBind & 16.85 & 17.83 & +0.98 \\
 Cross-dock & TankBind & 19.73 & 20.07 & +0.34 \\
 Astex      & TankBind & 54.12 & 54.12 & 0.00 \\
@@ -1045,9 +1059,10 @@ Astex                  & 85.88  & 81.18 & 88.24 & 8.24  & 23.53 & 23.53 \\
 \end{tabular}
 \end{table}
 
-v2.1 breaks zero targets' rings on three of four sets and one on the fourth, and repairs
-rings the predictors themselves got wrong (33 on TankBind self-docking, 8 on
-cross-docking). On TankBind self-docking it gains 34 PB-valid targets ($p = \num{2.1e-9}$)
+v2.1 reduces the regression by roughly an order of magnitude without eliminating it: it
+breaks the rings of zero targets on both TankBind sets, one on Uni-Mol self-docking and
+three on Uni-Mol cross-docking, against v2's 4 to 58. It also repairs rings the predictors
+themselves got wrong (33 on TankBind self-docking, 8 on cross-docking). On TankBind self-docking it gains 34 PB-valid targets ($p = \num{2.1e-9}$)
 and 9 successes ($p = \num{3.9e-3}$) over v2. It is never worse than v2 on any reported
 metric on any set.
 
@@ -1461,9 +1476,6 @@ practice this protocol exists to prevent.
 TankBind. The parameterisation account predicts which other methods should benefit, but
 that prediction is untested for them.
 
-\paragraph{Uni-Mol cross-docking is incomplete.} It requires GPU hardware outside our
-environment and has not finished at the time of writing.
-
 \paragraph{The cross-method classification is post-hoc.} Methods were classified after
 their failure rates were known. The criterion is mechanical and the architectures are
 public, but an independent blind classification --- the method list and the rule, without
@@ -1500,7 +1512,8 @@ independent splits, with a single unexplained exception that we report rather th
 
 Because the defect is a discrete sign error rather than diffuse inaccuracy, it can be
 repaired after prediction by an operator with no learned parameters. \textsc{PoseMend}
-reduces chirality failure to at or near zero on four benchmark sets covering two methods
+reduces chirality failure to at or near zero on five method--benchmark combinations
+covering two methods
 and both docking regimes, raises PoseX success on all four, leaves placement accuracy
 untouched, and returns achiral molecules byte-identical. On a held-out, pre-registered
 benchmark it eliminates the failure entirely and nearly triples the success rate without
@@ -1765,11 +1778,23 @@ summary, which disagrees with its own output on the group-aggregated splits.
 \paragraph{Benchmark patches.} Two modifications to the benchmark code were necessary and
 are distributed as patch files against a clean checkout rather than as a modified fork.
 The first raises a worker-count limit. The second makes the alignment stage resilient to a
-cross-docking target whose pocket selection is empty: the resulting exception aborted the
-run and silently discarded 54 of 300 targets. The defect was identified by observing that
-the missing targets formed a contiguous block of processing positions rather than a
+cross-docking target whose pocket selection is empty: the resulting exception aborts the
+run and silently discards every target after it. The defect was identified by observing
+that the missing targets formed a contiguous block of processing positions rather than a
 scattered set. The patch was verified inert on unaffected targets --- 245 of 245 aligned
 poses bit-identical, maximum coordinate difference \SI{0.000000}{\angstrom}.
+
+We encountered this defect \textbf{twice, independently}: first on TankBind
+cross-docking, where it discarded 54 of 300 targets, and later on Uni-Mol cross-docking
+run on separate hardware, where it discarded 1056 of 1312. The second occurrence is the
+instructive one. Scored on the 256 targets that survived, the run reported
+\SI{69.92}{\percent} of poses within \SI{2}{\angstrom}; scored on all 1310 after the
+patch, \SI{66.87}{\percent}. The truncated figure was wrong by $3.08$ percentage points
+and wrong in the flattering direction, and nothing in the output marked it as partial
+except the sample size. Because the failure is silent, order-dependent, and leaves a
+plausible-looking number behind, we record it as a benchmark defect other groups are
+likely to hit rather than as an artefact of our environment, and we report the patch as a
+contribution independent of \textsc{PoseMend}.
 
 \paragraph{Environment.} TankBind requires Python 3.8 with \texttt{torchdrug} 0.1.2 and
 \texttt{rdkit-pypi} 2022.9.5 specifically. A bond-feature dimension mismatch that initially
