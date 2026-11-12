@@ -331,6 +331,7 @@ across every method in that family.
 \label{sec:theory}
 
 \subsection{The signed chiral volume}
+\label{sec:volume}
 
 Let a stereocentre have neighbours at positions $\mathbf{a}, \mathbf{b}, \mathbf{c},
 \mathbf{d} \in \mathbb{R}^3$, ordered canonically by the molecular graph. Define the signed
@@ -576,6 +577,7 @@ substituent offsets on either end. The second form, obtained from Lagrange's ide
 gives a closed-form gradient without differentiating cross products.
 
 \subsection{Seeding by subtree reflection}
+\label{sec:seed}
 
 For each wrong centre we do not ask an optimiser to discover the inversion; we perform it.
 Removing one substituent bond from the centre partitions the molecule, and reflecting the
@@ -691,6 +693,56 @@ round trip fails --- a case recorded in the logs and never silently shipped.
 Repair is dominated by the L-BFGS passes and runs in approximately \SI{0.1}{\second} per
 pose on a single CPU core. Repairing an entire 718-target benchmark set takes under three
 minutes. There is no GPU requirement and no model to load.
+
+\subsection{A worked example}
+\label{sec:worked}
+
+Figure \ref{fig:example} shows the operator acting on one target, \texttt{7POQ}
+(ligand \texttt{7WK}), taken from the Uni-Mol self-docking set. The ligand has a single
+tetrahedral stereocentre, C2, and it is acyclic, so the seeding step of Section
+\ref{sec:seed} applies without the ring caveat.
+
+Uni-Mol places the molecule well --- \SI{1.02}{\angstrom} from the crystal pose, inside
+the \SI{2}{\angstrom} threshold --- but builds the stereocentre as $S$. The deposited
+compound is $R$. Under the PoseX criterion the pose therefore scores as a failure, and it
+scores as a failure for the right reason: it is a picture of the wrong molecule, placed
+accurately.
+
+Panels (a) and (b) are the standard CIP construction, drawn from the deposited
+coordinates rather than by hand: the fragment is rotated until the implicit hydrogen
+points away from the reader, and the three heavy substituents are then read in priority
+order. The two panels are mirror images, which is the entire content of the failure. The
+signed chiral volume of Section \ref{sec:volume} changes from
+$+2.37$ to $-1.99\,\mathrm{\AA}^3$; the crystal structure gives $-2.30\,\mathrm{\AA}^3$.
+
+Panel (c) is the part worth dwelling on. The repair is local. Seven of the 22 heavy atoms
+move by more than \SI{0.1}{\angstrom}, the largest displacement is \SI{0.58}{\angstrom} at
+the stereocentre itself, and the aromatic ring --- which carries no stereochemical
+information in this molecule and must not be disturbed --- moves by at most
+\SI{0.13}{\angstrom}. RMSD to the crystal pose goes from \SI{1.02}{\angstrom} to
+\SI{0.99}{\angstrom}: the prediction is kept, not replaced. This is the behaviour the
+re-embedding baseline of Section \ref{sec:baseline} cannot offer, because re-embedding
+discards the predicted coordinates and starts again.
+
+One example proves nothing on its own; the evidence is in Section \ref{sec:results}. It is
+included because the aggregate numbers describe a change of state that is easier to
+mistrust than to picture.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_repair_example.pdf}
+\caption{\textsc{PoseMend} acting on \texttt{7POQ}/\texttt{7WK} (Uni-Mol self-docking).
+(a) The predicted stereocentre, viewed with the implicit hydrogen pointing away from the
+reader; priorities (1)--(3) run counter-clockwise, giving $S$. (b) The same centre after
+repair: clockwise, giving $R$, which is the configuration of the deposited ligand. (c)
+Per-atom displacement between the two poses, sorted; green is the stereocentre, blue
+marks aromatic-ring atoms. Every coordinate, volume and displacement in this figure is
+computed from the pose files themselves, and the handedness drawn in (a) and (b) is
+derived from those coordinates and checked against RDKit's independent CIP assignment
+before the figure is emitted. Reproduced by
+\texttt{scripts/make\_fig\_repair\_example.py}.}
+\label{fig:example}
+\end{figure}
 
 \section{Evaluation design}
 \label{sec:design}
