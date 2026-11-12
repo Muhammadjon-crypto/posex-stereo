@@ -731,10 +731,11 @@ result files rather than transcribed from tables. The Astex gate was run retrosp
 \toprule
 Set & Method & {Published (\%)} & {Ours (\%)} & {$\Delta$ (pp)} \\
 \midrule
-\multirow{3}{*}{Self-docking} & \multirow{3}{*}{Uni-Mol}
+\multirow{4}{*}{Self-docking} & \multirow{4}{*}{Uni-Mol}
   & 73.68 & 75.35 & +1.67 \\
   & & 74.93 & 73.26 & -1.67 \\
   & & 18.52 & 20.89 & +2.37 \\
+  & & 60.58 & 60.31 & -0.27 \\
 \midrule
 \multirow{4}{*}{Cross-docking} & \multirow{4}{*}{TankBind}
   & 20.07 & 19.73 & -0.33 \\
@@ -883,6 +884,41 @@ Astex      & TankBind & 54.12 & 54.12 & 0.00 \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+\subsection{What the residual failures are not}
+\label{sec:residual}
+
+Repair leaves \SIrange{0.0}{1.0}{\percent} of targets still failing the chirality check:
+23 targets across the five evaluations. A natural hypothesis is that these are the
+ring-constrained centres of Section \ref{sec:operator}, where every substituent lies
+within a ring, no subtree partition exists, and the operator must rely on the gradient
+stage alone to cross a planar barrier.
+
+They are not. Only 2 of the 23 residual failures involve a ring-constrained centre, while
+\SI{51.6}{\percent} of repaired targets contain at least one. Ring-constrained centres
+are therefore \emph{under}-represented among the failures --- \SI{9}{\percent} against a
+\SI{51.6}{\percent} base rate --- and the gradient stage inverts them successfully in the
+large majority of cases.
+
+We report this because it removes the most readily available explanation for the residual
+rate without supplying a replacement: what the remaining 21 failures have in common is not
+yet established.
+
+\subsection{Why $n$ is smaller than the number of poses produced}
+\label{sec:dropped}
+
+Two rows of Table \ref{tab:main} report fewer targets than were docked, and the reason is
+the same in both cases. The pre-registered TankBind cross-docking subset contains 300
+targets and is reported at $n = 299$; the Uni-Mol cross-docking set contains 1312 and is
+reported at $n = 1310$.
+
+The missing targets have an empty pocket selection --- their ligand lies more than
+\SI{10}{\angstrom} from any retained residue --- so the alignment stage cannot derive a
+mobile selection and no RMSD can be computed for them. They are excluded identically from
+the raw and repaired arms, so every comparison remains paired on the same targets, and
+they are excluded before any repair is applied rather than after. This is the same defect
+discussed in Appendix \ref{app:repro}: the patch converts a run-aborting exception into a
+skip, and what is skipped is exactly these targets.
 
 \subsection{Transfer to cross-docking}
 
